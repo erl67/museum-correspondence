@@ -271,3 +271,9 @@ More detail: [configuration](docs/configuration.md), [transcription conventions]
 [schema and identifiers](docs/schema.md), [review](docs/review.md),
 [handwriting profiles](docs/handwriting.md), [relationships](docs/relationships.md),
 [testing](docs/testing.md), [project handoff](docs/PROJECT_HANDOFF.md).
+
+## Licensing & Attribution
+
+Eric Laslo’s original content is licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
+The [software terms](LICENSE) allow noncommercial use, modification and sharing of his code with credit.
+Collection materials and third-party works retain their own terms.
