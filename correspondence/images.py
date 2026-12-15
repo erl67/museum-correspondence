@@ -32,14 +32,14 @@ def prepare_image(raw, max_edge=0):
         return output.getvalue(), operations + ["JPEG quality 95; subsampling 0"]
 
 
-def prepare_request(inventory, letter, config, profile=None, *, correspondents=None):
+def prepare_request(inventory, letter, config, profile=None, *, correspondents=None, reading_guide=None):
     if not letter["active"] or letter["grouping"] not in {"provisional", "reviewed"}:
         raise ValueError("Grouping needs a reviewed override before transcription")
     images = {i["image_id"]: i for i in inventory["images"]}
     if len(letter["image_ids"]) > config.max_pages:
         raise ValueError("Letter exceeds max_pages; no pages were omitted")
     correspondents = deepcopy(correspondents or [])
-    prompt = build_prompt(letter, profile, correspondents)
+    prompt = build_prompt(letter, profile, correspondents, reading_guide)
     manifest, data = [], []
     size = len(encoded(config.generation())) + len(prompt.encode("utf-8")) * 6 + 8192
     for iid in letter["image_ids"]:

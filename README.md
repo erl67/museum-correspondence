@@ -124,6 +124,8 @@ requests another transcription and retains previous revisions. Interrupted reque
 unknown service outcome require inspection and explicit `--retry-interrupted`.
 Use `transcribe --pending` to process only letters without a current complete result,
 regardless of cache age. This is the usual continuation command after exporting saved work.
+For a specific document layout or vocabulary, `--reading-guide PATH` adds instructions
+to the selected requests. See the [Drive transcription guide](docs/drive-transcription.md#5-transcribe).
 Failed readings print their saved error details in the terminal. If the batch stops, an
 explicit message says that remaining letters were not attempted. A 503 high-demand response
 can exhaust the bounded retries; retry `--pending` later without inventorying again.

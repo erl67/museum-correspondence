@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://gc.zgo.at/count.js; connect-src 'self' https://cmbirds.goatcounter.com/count; img-src 'self' https://cmbirds.goatcounter.com/count; base-uri 'self'; object-src 'none'">
+  <title>Diplodocus and Earl Douglass archives</title>
+  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../assets/birds.css">
+  <link rel="stylesheet" href="catalogue.css?v=3">
+  <script src="analytics.js?v=1" defer></script>
+  <script src="archive-data.js?v=2" defer></script>
+  <script src="catalogue.js?v=3" defer></script>
+</head>
+<body class="reader cmu-reader">
+  <header class="site-header">
+    <div class="archive-heading">
+      <h1>Diplodocus and Earl Douglass archives</h1>
+      <button type="button" id="archive-random" aria-label="Open a random archive record" title="Open a random archive record" disabled>📮</button>
+    </div>
+    <p class="intro muted">Browse correspondence, field notes, reports, and maps from the Carnegie Museum of Natural History, digitized by CMU Libraries. Search available transcriptions and compare them with the original scans.</p>
+  </header>
+  <main>
+    <noscript>Enable JavaScript to search and browse these collections.</noscript>
+    <form id="find-records" hidden>
+      <fieldset class="collection-choice">
+        <legend>Collection</legend>
+        <label><input type="checkbox" name="collection" value="diplodocus" checked> Diplodocus archive</label>
+        <label><input type="checkbox" name="collection" value="douglass" checked> Douglass archive</label>
+      </fieldset>
+      <div class="archive-query">
+        <label for="archive-query">Full-text search</label>
+        <div class="archive-search-row">
+          <input name="q" id="archive-query" type="text" maxlength="200" placeholder="Words in the transcript or catalogue">
+          <button type="button" id="clear-filters" aria-label="Clear search and filters" title="Clear search and filters"><span aria-hidden="true">×</span></button>
+          <button type="submit">Search</button>
+        </div>
+      </div>
+      <div class="catalogue-controls">
+        <label>Sender<select name="sender"><option value="all">Any sender</option></select></label>
+        <label>Recipient<select name="recipient"><option value="all">Any recipient</option></select></label>
+        <label>Year<select name="year"><option value="all">Any year</option><option value="undated">Undated</option></select></label>
+        <label>Period<select name="period">
+          <option value="all">All dates</option>
+          <option value="wyoming">1899–1900 field seasons</option>
+          <option value="before">Before 1899</option>
+          <option value="after">1901 and later</option>
+          <option value="undated">Undated</option>
+        </select></label>
+        <label>Document type<select name="type">
+          <option value="all">All types</option>
+          <option value="letters">Letters and telegrams</option>
+          <option value="reports">Field notes, reports, and lists</option>
+          <option value="business">Claims and financial records</option>
+          <option value="visual">Maps, drawings, and photographs</option>
+          <option value="print">Clippings and publications</option>
+          <option value="other">Other records</option>
+        </select></label>
+        <label>Availability<select name="view">
+          <option value="all">All records</option>
+          <option value="scans">Scans in this reader</option>
+          <option value="text">Transcription in this reader</option>
+        </select></label>
+      </div>
+    </form>
+    <p id="result-count" role="status">Loading archive records…</p>
+    <div id="archive-results"></div>
+    <nav class="pagination" id="archive-pagination" aria-label="Catalogue pages" hidden></nav>
+  </main>
+  <footer class="site-footer">
+    <p class="footer-links">
+      <a href="mailto:ERL67@pitt.edu">ERL67@pitt.edu</a>
+      <a href="../../">Bird Projects Home</a>
+      <a href="https://digitalcollections.library.cmu.edu/cmu-collection/carnegie-museum-natural-history-diplodocus-collection">CMU Diplodocus collection</a>
+      <a href="https://digitalcollections.library.cmu.edu/cmu-collection/carnegie-museum-natural-history-earl-douglass">CMU Earl Douglass collection</a>
+    </p>
+    <p>This is an unofficial, independently created and maintained website. It is not owned, operated, sponsored, or endorsed by Carnegie Museums of Pittsburgh or Carnegie Museum of Natural History (CMNH). The content presented here is independently maintained and does not represent official museum communications or institutional positions.</p>
+  </footer>
+</body>
+</html>

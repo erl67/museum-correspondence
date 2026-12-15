@@ -51,6 +51,21 @@ class PublicationTests(Workspace):
         self.assertEqual(next(i for i in updated["images"] if i["filename"] == "staff-notes.txt")["status"], "unsupported")
         self.assertEqual(before, {p: p.read_bytes() for p in self.inputs.rglob("*.jpg")})
 
+    def test_local_exports_only_skips_remembered_publication(self):
+        publish_text(self.store, self.inventory, self.output)
+        shared = self.inputs / "Correspondence_viewer.json"
+        original = shared.read_bytes()
+        prior_state = self.store.latest("text_publication")
+        destination = self.root / "local-only"
+        with patch("correspondence.cli.publish_text", side_effect=AssertionError("managed copies must be skipped")), \
+             patch("sys.stdout", new=StringIO()):
+            result = main(["--store", str(self.store.root), "--local-exports-only", "export",
+                           "--output", str(destination)])
+        self.assertEqual(result, 0)
+        self.assertTrue((destination / "viewer.json").is_file())
+        self.assertEqual(shared.read_bytes(), original)
+        self.assertEqual(self.store.latest("text_publication"), prior_state)
+
     def test_unowned_existing_text_is_not_overwritten(self):
         destination = self.inputs / "Correspondent/A-B-18990502.txt"
         destination.write_text("Staff reading", encoding="utf-8")

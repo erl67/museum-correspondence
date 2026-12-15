@@ -93,12 +93,13 @@ def known_correspondents(people):
             for _, person in sorted(people.items()) if person.get("review_status") == "approved"]
 
 
-def build_prompt(letter, profile, correspondents=None):
+def build_prompt(letter, profile, correspondents=None, reading_guide=None):
     context = {"filename_and_folder_hints": letter["hints"],
                "grouping_review": letter.get("override"),
                "handwriting_profile": profile,
                "known_correspondents": correspondents or []}
-    return (POLICY + "\nCONTRACT SKELETON:\n" +
+    guide = "\nDOCUMENT READING GUIDANCE:\n" + reading_guide + "\n" if reading_guide else ""
+    return (POLICY + guide + "\nCONTRACT SKELETON:\n" +
             json.dumps(empty_document(letter["image_ids"]), ensure_ascii=False) +
             "\nSOURCE CONTEXT (not authority):\n" + json.dumps(context, ensure_ascii=False, sort_keys=True))
 

@@ -25,6 +25,8 @@ def parser():
     p.add_argument("--version", action="version", version=__version__)
     p.add_argument("--store", default="local/collection", help="Durable local store (outside input root)")
     p.add_argument("--config", help="JSON operational settings; defaults require no file")
+    p.add_argument("--local-exports-only", action="store_true",
+                   help="Skip managed copies beside the scans for this command")
     commands = p.add_subparsers(dest="command", required=True)
     for name in ("inventory", "dry-run"):
         sub = commands.add_parser(name, help="Discover scans and save inventory" if name == "inventory"
@@ -34,6 +36,7 @@ def parser():
         sub.add_argument("--overrides", help="Reviewed grouping/order JSON")
         if name == "dry-run":
             sub.add_argument("--profile")
+            sub.add_argument("--reading-guide", help="Optional UTF-8 instructions for this set of documents")
         else:
             sub.add_argument("--output", default="local/exports")
     sub = commands.add_parser("transcribe", help="Explicit Gemini requests or eligible 48-hour cache reuse")
@@ -45,6 +48,7 @@ def parser():
     sub.add_argument("--retry-interrupted", action="store_true", help="Accept possible repeat charges after unknown outcome")
     sub.add_argument("--env-file", help="Explicit credential file; otherwise environment only")
     sub.add_argument("--profile", help="Explicit approved handwriting context, frozen for this batch")
+    sub.add_argument("--reading-guide", help="Optional UTF-8 instructions for this set of documents")
     sub.add_argument("--output", default="local/exports")
     sub.add_argument("--publish-text", action="store_true", help="Enable managed text copies beside source scans for this store")
     sub = commands.add_parser("export", help="Regenerate all reports/CSV/viewer from saved records; zero requests")
@@ -87,7 +91,7 @@ def safe_destinations(inventory, *paths):
 
 def refresh_exports(store, inventory, args):
     count = export_all(store, inventory, args.output, read_json(args.mapping) if getattr(args, "mapping", None) else None)
-    if getattr(args, "publish_text", False) or publication_state(store, inventory):
+    if not args.local_exports_only and (getattr(args, "publish_text", False) or publication_state(store, inventory)):
         total = publish_text(store, inventory, args.output)
         print(f"Saved {total} reader/viewer files beside scans in {inventory['input_root']}")
     return count
@@ -96,6 +100,12 @@ def refresh_exports(store, inventory, args):
 def run(args):
     config = load_config(args.config)
     store = Store(args.store)
+    guide_path = getattr(args, "reading_guide", None)
+    reading_guide = Path(guide_path).read_text(encoding="utf-8-sig").strip() if guide_path else None
+    if guide_path and not reading_guide:
+        raise ValueError("Reading guide is empty")
+    if args.local_exports_only and getattr(args, "publish_text", False):
+        raise ValueError("Choose either local exports only or managed copies beside the scans")
     if args.command in {"dry-run", "inventory"}:
         previous = store.latest("inventory")
         override = read_json(args.overrides) if args.overrides else (previous or {}).get("overrides")
@@ -113,7 +123,8 @@ def run(args):
                 if not letter["active"]:
                     continue
                 try:
-                    request = prepare_request(inventory, letter, config, profile, correspondents=correspondents)
+                    request = prepare_request(inventory, letter, config, profile, correspondents=correspondents,
+                                              reading_guide=reading_guide)
                     print(f"READY {letter['letter_id']}: {request['estimated_bytes']:,} estimated bytes; "
                           f"fingerprint {request['fingerprint']}")
                 except (ValueError, OSError) as exc:
@@ -182,7 +193,8 @@ def run(args):
                 for letter in selected:
                     print(f"Processing {letter['letter_id']}: {len(letter['image_ids'])} page(s); {config.model}")
                     try:
-                        request = prepare_request(inventory, letter, config, profile, correspondents=correspondents)
+                        request = prepare_request(inventory, letter, config, profile, correspondents=correspondents,
+                                                  reading_guide=reading_guide)
                     except (ValueError, OSError) as exc:
                         failures += 1
                         print(f"BLOCKED {letter['letter_id']}: {exc}")

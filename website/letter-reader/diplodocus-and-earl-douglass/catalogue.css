@@ -1,0 +1,54 @@
+.cmu-reader { max-width: 1180px; }
+.reader > .site-header h1 { font-size: clamp(1.15rem, 2vw, 1.42rem); }
+.cmu-reader .site-header, [data-cmu-record] > .site-header { padding-bottom: 13px; margin-bottom: 20px; }
+.archive-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.archive-heading h1 { margin: 0; }
+.cmu-reader .intro { margin: 7px 0 0; font-size: .9rem; }
+#archive-random { flex: 0 0 auto; padding: 3px 8px; font-size: 1rem; }
+.archive-scan { max-width: 980px; margin-inline: auto; }
+#find-records { margin-bottom: 18px; }
+.collection-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 12px; padding: 0; border: 0; }
+.collection-choice legend, .catalogue-controls label, .archive-query > label { font-size: .875rem; font-weight: 600; }
+.collection-choice legend { margin-bottom: 4px; }
+.collection-choice label { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; font-size: .86rem; }
+.collection-choice input { accent-color: var(--green); }
+.archive-query { margin-bottom: 10px; }
+.archive-search-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; margin-top: 4px; }
+.archive-search-row input { min-width: 0; }
+.archive-search-row button { padding: 5px 12px; }
+.archive-search-row button[type="submit"] { background: var(--green); color: white; }
+#clear-filters { font-size: 1.35rem; line-height: 1; }
+.catalogue-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px 12px; }
+.catalogue-controls label { min-width: 0; }
+.catalogue-controls select { width: 100%; height: 36px; margin-top: 4px; font: inherit; font-weight: 400; color: var(--text); border: 1px solid #bcc7bd; background: var(--surface); border-radius: 6px; padding: 4px 8px; }
+#result-count { margin: 18px 0 12px; color: var(--muted); }
+.archive-year { margin: 22px 0 6px; font-size: 1.2rem; }
+.archive-month { margin: 12px 0 5px; font-size: .88rem; color: var(--muted); }
+.archive-list { list-style: none; padding: 0; margin: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); overflow: hidden; }
+.archive-list li { padding: 9px 14px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 3px 16px; }
+.archive-list li + li { border-top: 1px solid var(--border); }
+.archive-title { font-weight: 600; overflow-wrap: anywhere; }
+.archive-meta, .archive-access { color: var(--muted); font-size: .83rem; }
+.archive-meta { margin: 0; grid-column: 1; display: flex; flex-wrap: wrap; gap: 0 1rem; }
+.archive-access { grid-column: 2; grid-row: 1 / 3; text-align: right; line-height: 1.6; }
+.archive-access span { display: block; }
+.pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 22px; }
+.pagination span { color: var(--muted); }
+[data-cmu-record] .letter-heading { margin: 10px 0 8px; }
+[data-cmu-record] .letter-heading h2 { margin: 0 0 5px; font-size: clamp(1.2rem, 2.6vw, 1.65rem); }
+[data-cmu-record] .letter-heading > p { margin: 0; font-size: .83rem; }
+[data-cmu-record] .letter-nav { margin: 10px 0 14px; gap: 8px 12px; }
+[data-cmu-record] .letter-nav .button, [data-cmu-record] .letter-nav button { font-size: .8rem; padding: 4px 8px; }
+[data-cmu-record] .letter-nav .letter-share { margin: 0 0 0 auto; }
+[data-cmu-record] .letter-nav .letter-share-status:empty { display: none; }
+[data-cmu-record] .letter-nav .letter-share input[hidden] { display: none; }
+[data-cmu-record] .letter-summary { font: .93rem/1.55 system-ui, sans-serif; }
+[data-cmu-record] .letter-summary p { margin: 5px 0; }
+.archive-source { display: flex; flex-wrap: wrap; gap: 2px 12px; font: .82rem/1.5 system-ui, sans-serif; }
+[data-cmu-record] #legacy-footer-links, #archive-footer-links[hidden] { display: none; }
+@media (max-width: 580px) { .catalogue-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 440px) {
+  .archive-list li { display: block; }
+  .archive-access { margin-top: 4px; text-align: start; }
+  .archive-access span { display: inline; margin-right: 10px; }
+}

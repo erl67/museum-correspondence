@@ -1,0 +1,1 @@
+Preserve the order of headlines, bylines, datelines, body columns, captions, and handwritten annotations. Read multi-column pages column by column. Mark where a clipped or damaged edge interrupts the text. Distinguish a visible publication date from the dates discussed in an article. Keep a pasted clipping in its position within the set of scanned pages.

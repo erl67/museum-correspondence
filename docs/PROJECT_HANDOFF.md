@@ -38,6 +38,14 @@ mirrored files. Google Drive and the Apps Script viewer have been superseded for
 transcriptions and keeping generated working copies. The website project owns the public mirror
 and its refresh. See [outputs and automatic updates](outputs.md#how-the-website-receives-new-readings).
 
+For material awaiting publication review, run `inventory`, `transcribe`, and `export` with
+the global `--local-exports-only` flag. This keeps working outputs local for that command
+and leaves the previous Drive copies intact. Build the website input from eligible records.
+
+The CMU Diplodocus and Earl Douglass collections have a dedicated page linked from the reader.
+Keep their source manifest alongside the store and use the [batch mirror workflow](outputs.md#diplodocus-and-earl-douglass)
+when publishing later CMU readings. That workflow preserves source citations and scans awaiting text.
+
 The older viewer deployment notes below record the previous arrangement.
 
 ### Legacy viewer share links

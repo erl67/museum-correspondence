@@ -180,6 +180,29 @@ uses the same Google project. A daily limit may require continuing on a later da
 
 `--pending` skips letters with a current complete saved reading, even after 48 hours.
 Use it to continue without re-requesting completed letters.
+
+Use `--reading-guide PATH` on `dry-run` and `transcribe` to supply UTF-8 reading instructions
+for a group of documents with similar layouts or terminology. The same guide applies to
+every selected document. Select that group by explicit IDs when it is smaller than all pending
+records. The complete prompt is saved with the request and contributes to its cache identity.
+
+For the CMU Diplodocus and Earl Douglass batch, run the scoped PowerShell command from this repository.
+
+```powershell
+.\scripts\Transcribe-CmuBatch.ps1 -PlanOnly -Scope Wyoming
+.\scripts\Transcribe-CmuBatch.ps1 -Limit 15
+.\scripts\Transcribe-CmuBatch.ps1 -PlanOnly -ArchiveItem 87450
+```
+
+The script uses the batch manifest and the latest working export to select explicit pending IDs.
+It gives priority to the Wyoming records and groups documents by reading guide. Run `-PlanOnly` to see
+the selected IDs, page counts and original image sizes without a service request. A rerun skips
+complete saved readings and uses the same quota file. `-ArchiveItem` selects specific CMU node numbers.
+The default queue passes over records flagged by `local/cmu-diplodocus-douglass/pending-preflight.tsv`.
+Selecting an item explicitly or supplying a configuration lets you plan those records separately.
+For a long document such as item 87450, use `-Config` with an independently checked request-size
+configuration, keeping the complete page set in scan order.
+
 Using the same `local/full-collection` store also retains grouping overrides, the four standard
 catalogue names and their aliases, and revision-bound reviews. Every inventory, transcription
 and export refresh applies those name standards automatically to TXT catalogue details, CSV

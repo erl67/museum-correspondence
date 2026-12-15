@@ -56,6 +56,9 @@ class PromptContextTests(Workspace):
         config = self.root / "config.json"
         atomic_json(config, self.config.public())
         prefix = ["--store", str(self.store.root), "--config", str(config)]
+        guide = self.root / "form.txt"
+        guide.write_text("Preserve the numbered rows and their pencil entries.", encoding="utf-8")
+        guide_args = ["--reading-guide", str(guide)]
         journal = self.store.journal.read_bytes()
         prepared = []
 
@@ -67,17 +70,22 @@ class PromptContextTests(Workspace):
         with patch("correspondence.cli.prepare_request", side_effect=capture), \
              patch("correspondence.cli.Gemini", side_effect=AssertionError("No service in dry-run")), \
              patch("sys.stdout", new=StringIO()):
-            self.assertEqual(main(prefix + ["dry-run", "--input", str(self.inputs)]), 0)
+            self.assertEqual(main(prefix + ["dry-run", "--input", str(self.inputs)] + guide_args), 0)
         self.assertEqual(self.store.journal.read_bytes(), journal)
         fake = FakeTransport([response(self.doc)])
         with patch("correspondence.cli.Gemini", return_value=fake), \
              patch("correspondence.cli.api_key", return_value="synthetic-unused-key"), \
              patch("sys.stdout", new=StringIO()):
-            self.assertEqual(main(prefix + ["transcribe", "--all", "--output", str(self.root / "exports")]), 0)
+            self.assertEqual(main(prefix + ["transcribe", "--all", "--output", str(self.root / "exports")]
+                                  + guide_args), 0)
         result = self.store.results()[-1]
         self.assertEqual(result["fingerprint"], prepared[0]["fingerprint"])
         self.assertEqual(fake.calls, [prepared[0]["provenance"]["prompt"]])
         self.assertEqual(result["document"], self.doc)
         self.assertEqual(result["letter_id"], self.letter["letter_id"])
         self.assertIn("Alice Example", fake.calls[0])
+        self.assertIn("Preserve the numbered rows", fake.calls[0])
+        without_guide = prepare_request(self.inventory, self.letter, self.config,
+                                        correspondents=known_correspondents(people(self.store)))
+        self.assertNotEqual(without_guide["fingerprint"], result["fingerprint"])
         self.assertNotIn("Private staff note", fake.calls[0])

@@ -56,6 +56,13 @@ that refresh outputs also publish, even when `--publish-text` is omitted. A diff
 same recorded scan root. There is currently no command-line switch to disable remembered
 publication for that store.
 
+Use the global `--local-exports-only` option before `inventory`, `transcribe`, or `export`
+when the local working outputs include material awaiting publication review. It skips the
+managed Drive copies for that invocation and retains their ownership history. The local output
+still contains the entire collection. Pass the option on each command until the managed copies
+can be refreshed safely. Use a rights-filtered input for the website mirror.
+
+
 ## When files refresh
 
 | Command/action | Local exports | Published copies, when enabled |
@@ -98,6 +105,37 @@ Direct letter links use `https://ericlaslo.com/letter/<archival-id>`.
 The Python commands refresh local and Drive files. Updating the website mirror is a separate
 step owned by the website project. Google Drive remains the working collection. The public
 reader serves the mirrored files from the website, without Apps Script or Drive file IDs.
+
+### Diplodocus and Earl Douglass
+
+[Browse the two CMU collections](https://ericlaslo.com/birds/letter-reader/diplodocus-and-earl-douglass/).
+The independent catalogue uses the same stable letter URLs and includes the original CMU
+collection, item and page citations. Its manifest points to one compact browsing list per
+collection. Each document has a content-addressed JSON file for its ordered scans, reading,
+annotations, and connections. Full-text search fetches only the term-prefix shards it needs.
+The correspondence page links to this catalogue beside its existing search.
+
+Use the saved CMU release workflow after reviewing a new round of these transcriptions. It merges
+the current batch into its own archive release and transfers the checked files through the
+website project's correspondence publisher. The generic correspondence-only publish command
+does not assemble the extra CMU citations, browsing page, or batch release list. The older
+reader catalogue remains small and continues to serve its original records.
+
+```powershell
+.\.venv\Scripts\python.exe -m correspondence --store local/full-collection --config local/config.json --local-exports-only match
+.\.venv\Scripts\python.exe -m correspondence --store local/full-collection --config local/config.json --local-exports-only export --output local/full-exports
+.\.venv\Scripts\python.exe local/cmu-diplodocus-douglass/publish_batch.py prepare --require-all-pages
+.\.venv\Scripts\python.exe local/cmu-diplodocus-douglass/publish_batch.py dry-run
+.\.venv\Scripts\python.exe local/cmu-diplodocus-douglass/publish_batch.py publish
+.\.venv\Scripts\python.exe local/cmu-diplodocus-douglass/verify_live.py --require-all-pages
+```
+
+Keep `local/cmu-diplodocus-douglass` with the store. It contains the archive item metadata and
+checksums, the publication scripts, and the verified public baselines. The `publish` command stops
+if another publication updates the live catalogue or archive manifest after staging. Reconcile
+the newer release before restaging. `verify_live.py` refreshes the baselines after a verified
+publication. The website receives the immutable JSON and JPEGs before the archive manifest that
+references them. A corrected transcription updates its own record and changed search shards.
 
 ## Publication errors and recovery
 
