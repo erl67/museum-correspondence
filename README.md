@@ -79,7 +79,8 @@ From PowerShell, use the existing CMU inventory and local configuration.
 
 `-PlanOnly` lists the selected items without a Gemini request. `-ArchiveItem 86663` limits the
 queue to that source catalogue number. The batch skips completed items
-and resumes from saved results. See the [CMU guide](docs/cmu/README.md#run-or-inspect-a-batch)
+and resumes from saved results. Truncated responses stay pending and can use a higher
+output cap on the next run. See the [CMU guide](docs/cmu/README.md#run-or-inspect-a-batch)
 for configuration, retries, and where to find the exact prompt from a past attempt.
 
 Read the [CMU archive](https://ericlaslo.com/birds/letter-reader/diplodocus-and-earl-douglass/) or

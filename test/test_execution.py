@@ -92,6 +92,22 @@ class ExecutionTests(Workspace):
         self.assertTrue(result["review_reasons"])
         self.assertEqual(len(fake.calls), 1)
 
+    def test_format_correction_identifies_bad_date_precision_and_missing_entity_role(self):
+        self.doc["metadata"]["date"]["precision"] = "exact"
+        self.doc["entities"] = [dict(kind="person", value="Smith", normalized=None,
+                                     certainty="explicit", evidence=[])]
+        bad = response(self.doc)
+        self.doc["metadata"]["date"]["precision"] = "unknown"
+        self.doc["entities"][0]["role"] = "mentioned"
+        result, _, fake = self.execute([bad, response(self.doc)])
+
+        self.assertEqual(result["execution"], "complete")
+        self.assertEqual(len(fake.calls), 2)
+        correction_prompt = fake.calls[1].split("FORMAT CORRECTION", 1)[1]
+        self.assertIn("metadata.date.precision must be day", correction_prompt)
+        self.assertIn("entities[0]", correction_prompt)
+        self.assertIn("string value and role", correction_prompt)
+
     def test_truncation_is_not_retried_or_reused(self):
         result, _, fake = self.execute([response(self.doc, "MAX_TOKENS")])
         self.assertEqual(result["execution"], "failed")

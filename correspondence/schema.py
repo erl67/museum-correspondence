@@ -124,7 +124,8 @@ def validate_document(document, image_ids, hints=None):
     dt = metadata.get("date", {})
     dt = dt if isinstance(dt, dict) else {}
     if dt.get("precision") not in {"day", "month", "year", "partial", "ambiguous", "unknown"}:
-        errors.append("Date precision missing or invalid")
+        errors.append("metadata.date.precision must be day, month, year, partial, ambiguous or unknown. "
+                      "Use day for a supported full date.")
     if dt.get("normalized") and not usable_date(dt):
         reasons.append("date: normalization unsupported or ambiguous; excluded from chronology")
     if hints:
@@ -142,7 +143,7 @@ def validate_document(document, image_ids, hints=None):
         return errors, sorted(set(reasons))
     if not isinstance(document.get("summary"), str):
         errors.append("summary must be a separate string")
-    for entity in document.get("entities", []) if isinstance(document.get("entities"), list) else []:
+    for index, entity in enumerate(document["entities"]):
         if (not isinstance(entity, dict) or entity.get("kind") not in
                 {"person", "organization", "place", "bird", "specimen", "catalogue", "subject"}
                 or not isinstance(entity.get("value"), str)
@@ -150,7 +151,8 @@ def validate_document(document, image_ids, hints=None):
                 or (entity["normalized"] is not None and not isinstance(entity["normalized"], str))
                 or entity.get("certainty") not in CERTAINTY
                 or not isinstance(entity.get("role"), str)):
-            errors.append("Invalid entity")
+            errors.append(f"entities[{index}] must have a supported kind, string value and role, "
+                          "normalized string or null, and supported certainty.")
         else:
             evidence(entity.get("evidence"), "entity")
     for ref in document.get("references", []) if isinstance(document.get("references"), list) else []:

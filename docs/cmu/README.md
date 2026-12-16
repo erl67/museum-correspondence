@@ -20,7 +20,9 @@ Gemini key in the local `.env` file.
 The plan lists up to 20 pending items without contacting Gemini. The queue sorts across both
 collections by catalogue date, oldest first. A month-only or year-only entry sorts at the end of
 its stated period. Undated items come last, and the CMU catalogue number breaks ties. Each run
-consults the journal and skips items with a current complete result.
+consults the journal and skips items with a current complete result. The active local
+configuration uses a 32,768-token output cap and 450 attempts per Pacific quota day,
+including retries. A response ending in `MAX_TOKENS` stays pending with its partial text.
 
 ```powershell
 .\scripts\Transcribe-CmuBatch.ps1 -Limit 20
@@ -42,7 +44,7 @@ through the same execution layer.
 | --- | --- |
 | 1. Select the item and guide | [Transcribe-CmuBatch.ps1](../../scripts/Transcribe-CmuBatch.ps1) starts [run_cmu_batch.py](../../scripts/run_cmu_batch.py). The runner joins the pending records to the CMU manifest and picks one guide by catalogue genre or, for some forms, a title phrase. |
 | 2. Gather context | [cli.py](../../correspondence/cli.py) uses the inventoried page IDs and order, filename and folder hints, the saved grouping record, and the store's approved names and aliases. The CMU batch freezes the name list for the run and sets `handwriting_profile` to `null`. The shared command can take a separately approved [handwriting profile](../handwriting.md). |
-| 3. Build the text | [prompt.py](../../correspondence/prompt.py) uses the shared `correspondence-1.1` policy, the item guide, an item-specific JSON skeleton from [schema.py](../../correspondence/schema.py), and the source context. |
+| 3. Build the text | [prompt.py](../../correspondence/prompt.py) uses the shared `correspondence-1.2` policy, the item guide, an item-specific JSON skeleton from [schema.py](../../correspondence/schema.py), and the source context. |
 | 4. Fit the request | [images.py](../../correspondence/images.py) checks each scan against its inventory checksum. It prepares JPEGs in memory, applies orientation when needed, and tries smaller submitted copies if the whole request exceeds its byte budget. A complete page set that still exceeds the limit is blocked before dispatch. |
 | 5. Save the attempt | [execution.py](../../correspondence/execution.py) records the submitted images and request details, reserves the local quota, and writes the exact prompt and checksum into the attempt journal before sending. |
 | 6. Send to Gemini | [provider.py](../../correspondence/provider.py) sends one message with the prompt first, then a label and its inline JPEG for each page. [config.py](../../correspondence/config.py) provides the defaults of `gemini-3.5-flash-lite`, high thinking, temperature `1.0`, and a 16,384-token output limit. The CMU runner uses the selected local configuration. |
@@ -103,7 +105,7 @@ This is the shape of the outgoing message. The JPEGs are separate message parts 
 after their page labels.
 
 ```text
-Shared correspondence-1.1 instructions
+Shared correspondence-1.2 instructions
 
 DOCUMENT READING GUIDANCE:
 Text of the selected CMU guide

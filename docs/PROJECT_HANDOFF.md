@@ -59,6 +59,10 @@ from the active journal and working exports.
 The CMU transcription queue reads the journal and orders unfinished items across both collections
 by catalogue date. An isolated 503 after retries leaves its document pending. A sustained outage or
 quota stop pauses the queue with the saved progress available for the next run.
+The December 15 audit found two responses truncated at the inherited 16,384-token cap.
+The active local configuration uses 32,768 output tokens. Prompt `correspondence-1.2`
+clarifies date precision, required entity fields and verbatim evidence. The pending queue
+keeps the raw responses and retries unfinished items in its existing order.
 
 The older viewer deployment notes below record the previous arrangement.
 
