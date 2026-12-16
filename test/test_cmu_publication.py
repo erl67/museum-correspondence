@@ -4,11 +4,28 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from scripts.cmu_publication import browse_details, build
+from scripts.cmu_publication import browse_details, build, verify_staged_export
 from scripts.cmu_reader import homepage_entry
 
 
 class ArchivePublicationTests(unittest.TestCase):
+    def test_snapshot_stays_valid_when_the_working_export_advances(self):
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            working, frozen = root / 'viewer.json', root / 'snapshot.json'
+            prepared = b'{"completed": 1}'
+            frozen.write_bytes(prepared)
+            working.write_bytes(b'{"completed": 2}')
+            digest = sha256(prepared).hexdigest()
+            snapshot = dict(snapshot=True, export_sha256=digest)
+
+            verify_staged_export(snapshot, working, frozen)
+            with self.assertRaisesRegex(ValueError, 'Prepare a fresh release'):
+                verify_staged_export(dict(export_sha256=digest), working, frozen)
+            frozen.write_bytes(b'{}')
+            with self.assertRaisesRegex(ValueError, 'Prepare a fresh release'):
+                verify_staged_export(snapshot, working, frozen)
+
     def test_browse_names_follow_the_catalogued_roles(self):
         source = {'title': 'Correspondence, 1909 -- E. Douglass to W.J. Holland', 'genre': 'financial records'}
         self.assertEqual(browse_details({}, source), dict(display_title='E. Douglass → W.J. Holland',
@@ -33,12 +50,16 @@ class ArchivePublicationTests(unittest.TestCase):
                         scans=[{}], pages=[dict(text=text, annotations=[])])
 
         first = record(86601, 'Cañon shipment')
+        first['metadata'] = {'language': {'value': 'Spanish and English / en', 'normalized': 'es'}}
         second = record(86602, 'Railroad receipt')
         with TemporaryDirectory() as directory:
             root = Path(directory)
             original, first_files = build(root, dict(letters=[first, second]), [], [])
             rows = json.loads((root / original['indexes']['diplodocus']).read_bytes())
             self.assertEqual(original['pages'], 2)
+            self.assertEqual(rows[0]['languages'], ['Spanish', 'English'])
+            self.assertEqual(rows[1]['languages'], [])
+            self.assertNotIn('sp', original['terms'])
             self.assertEqual(json.loads((root / original['terms']['ca']).read_bytes()), {'canon': [86601]})
             self.assertEqual(len(first_files), 7)
             for name in first_files:

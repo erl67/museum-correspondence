@@ -33,11 +33,17 @@ def checked(path, payload):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--require-all-pages', action='store_true')
+    parser.add_argument('--archive-only', action='store_true')
     args = parser.parse_args()
     staged = WORK / 'batch-site' / 'letter-reader'
     archive = staged / 'diplodocus-and-earl-douglass'
-    reader_script = re.search(r'<script src="\./reader\.js\?v=\d+" defer>',
-                              (staged / 'index.html').read_text(encoding='utf-8'))[0]
+    if args.archive_only:
+        hosted_reader = fetch('/birds/letter-reader/reader.js').text
+        assert 'CMUArchive' in hosted_reader
+        reader_script = re.search(r'<script src="\./reader\.js\?v=\d+" defer>', fetch('/birds/letters').text)[0]
+    else:
+        reader_script = re.search(r'<script src="\./reader\.js\?v=\d+" defer>',
+                                  (staged / 'index.html').read_text(encoding='utf-8'))[0]
     online = fetch('/birds/letter-reader/catalogue.json')
     folders = online.json()['folders']
     assert not any(folder.get('archive_catalogue') for folder in folders)
@@ -107,17 +113,20 @@ if __name__ == '__main__':
     homepage = fetch('/birds/').text
     assert all(f'diplodocus-and-earl-douglass/?collection={collection}' in homepage
                for collection in ('diplodocus', 'douglass'))
-    layout = {}
-    for filename in ('letter-reader/index.html', 'letter-reader/reader.js',
-                     *(f'{ARCHIVE_DIRECTORY}/{name}' for name in ('index.html', 'archive-data.js', 'catalogue.js', 'catalogue.css', 'analytics.js'))):
-        relative = filename.removeprefix('letter-reader/')
-        url = '/birds/' + (filename.removesuffix('index.html') if filename.endswith('/index.html') else filename)
-        payload = fetch(url).content
-        assert payload == (staged / relative).read_bytes(), filename
-        layout[filename] = sha256(payload).hexdigest()
+    archive_baseline = WORK / 'source' / 'live-archive-verified.json'
+    layout = json.loads(archive_baseline.read_bytes()).get('layout', {}) if args.archive_only else {}
+    if not args.archive_only:
+        for filename in ('letter-reader/index.html', 'letter-reader/reader.js',
+                         *(f'{ARCHIVE_DIRECTORY}/{name}' for name in ('index.html', 'archive-data.js', 'catalogue.js', 'catalogue.css', 'analytics.js'))):
+            relative = filename.removeprefix('letter-reader/')
+            url = '/birds/' + (filename.removesuffix('index.html') if filename.endswith('/index.html') else filename)
+            payload = fetch(url).content
+            assert payload == (staged / relative).read_bytes(), filename
+            layout[filename] = sha256(payload).hexdigest()
     (WORK / 'source' / 'live-catalogue-verified.json').write_bytes(online.content)
-    (WORK / 'source' / 'live-archive-verified.json').write_text(json.dumps(dict(
+    archive_baseline.write_text(json.dumps(dict(
         files=sorted(archive_files), scans=scans, ids=[row['id'] for row in rows], layout=layout,
+        transcribed_ids=[row['id'] for row in rows if row['has_text']],
         manifest_sha256=sha256(live_manifest.content).hexdigest())), encoding='utf-8')
     print(f'Verified {len(rows)} archive records, {len(older)} existing records, and {len(scans)} public scan references.')
     print(f'Compared {verified_pages} live JPEGs with original checksums. Verified {len(links)} confirmed archive connections.')

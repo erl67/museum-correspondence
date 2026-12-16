@@ -108,21 +108,28 @@ reader serves the mirrored files from the website, without Apps Script or Drive 
 
 ### Diplodocus and Earl Douglass
 
-[Browse the two CMU collections](https://ericlaslo.com/birds/letter-reader/diplodocus-and-earl-douglass/).
+[Browse the CMU Libraries Diplodocus / Douglass Correspondence Archive](https://ericlaslo.com/birds/letter-reader/diplodocus-and-earl-douglass/).
+See the [CMU transcription guide](cmu/README.md) for Gemini processing and source attribution.
 The independent catalogue uses the same stable letter URLs and includes the original CMU
 collection, item and page citations. Its manifest points to one compact browsing list per
 collection. Each document has a content-addressed JSON file for its ordered scans, reading,
 annotations, and connections. Full-text search fetches only the term-prefix shards it needs.
 Open either archive from Bird Projects or from the two expandable sections below the letter
 folders in the correspondence reader. The sections show letter and telegram counts and link
-to the correspondence or all records in each archive. Use the collection buttons in the
-archive catalogue to include either or both archives. Combine text search with surname-first
-sender and recipient lists, year, document type, and availability. Availability distinguishes
-scans only from scans with transcriptions. The year is the archive catalogue year.
+to the correspondence or all records in each archive. In the archive catalogue, use **×** to
+hide an archive and click its name to show it again. Combine text search with surname-first
+sender and recipient lists, year, document type, and language. The Language list uses saved
+transcription metadata. Multilingual records match each recorded language, and **Any language**
+also includes records with no language recorded. Existing availability links still work.
+The year is the archive catalogue year.
+Rows with saved summaries show a preview of up to three lines and open the record when clicked.
+When both archives are selected, each row shows its archive name beneath the page count.
+The mailbox opens a random transcribed record. In the catalogue, it uses the selected archives.
 On CMU record pages, transcripts sit alongside scans in panels sized to their contents. Text
 that wraps to fit a narrow panel is indented, and the source line breaks stay visible. Separate
 notes appear as a list with clickable references above the compact letter details. Correspondence
-connections follow the details.
+connections follow the details. The share icon copies the stable record link and briefly shows a
+checkmark. The library scan link and full-size scan arrow open in a new tab.
 The shared letter route reports CMU record views to GoatCounter under separate fixed Diplodocus
 and Douglass paths. Search terms, names, and individual record IDs stay out of those analytics hits.
 
@@ -141,10 +148,25 @@ To publish interface changes to the existing CMU reader while transcription is i
 This stages the seven HTML, CSS, and JavaScript files in a temporary directory and uploads the
 scripts and styles before the entry pages. It uses the saved website publisher login and works
 independently of the transcription export and batch release plan.
+Publishing a new browse filter such as Language also requires rebuilding the two browse list
+shards and their manifest with the archive snapshot workflow below.
 
-Finish the transcription command before preparing a release. Run the first command to refresh the
-working exports and prepare the release locally. Review its summary and the exact transfer list at
-`local/cmu-diplodocus-douglass/batch-website-upload.json`. Run the second command when ready to publish.
+While transcription is running, prepare and publish an archive data snapshot in a separate PowerShell
+window. Review the preparation summary and the transfer list in
+`local/cmu-diplodocus-douglass/batch-website-upload.json` before uploading.
+
+```powershell
+.\scripts\Publish-CmuBatch.ps1 -PrepareSnapshot
+.\scripts\Publish-CmuBatch.ps1 -Publish
+```
+
+The snapshot uses the last fully written working viewer export, including its completed readings and
+saved connections. Readings written later are available for the next snapshot. Preparation skips the
+working store and relationship matcher. A snapshot uploads only archive data and updates the verified
+website baseline. Keep one publication workflow open at a time.
+
+After transcription has finished, use the regular preparation to refresh working exports and run the
+relationship matcher before publication.
 
 ```powershell
 .\scripts\Publish-CmuBatch.ps1
@@ -152,8 +174,9 @@ working exports and prepare the release locally. Review its summary and the exac
 ```
 
 Keep `local/cmu-diplodocus-douglass` with the store. It contains the archive item metadata and
-checksums and verified public baselines. If the working export or hosted archive changes after
-preparation, reconcile the newer release and prepare again. The website receives the changed JSON
+checksums and verified public baselines. If the hosted archive changes after preparation, reconcile
+the newer release and prepare again. A regular release also requires its working export to match.
+The website receives the changed JSON
 and any new scans before the manifest references them. Existing JPEGs are reused. A corrected
 transcription updates its record, the affected browse list, and the changed search shards.
 The first reader release checks the two homepage links and adds a standalone entry if both are absent.

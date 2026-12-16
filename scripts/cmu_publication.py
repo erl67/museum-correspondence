@@ -18,6 +18,28 @@ def words(text):
     return (word for word in re.findall(r'[^\W_]+', plain) if len(word) >= 2)
 
 
+def verify_staged_export(plan, working_export, frozen_export):
+    source = frozen_export if plan.get('snapshot') else working_export
+    if sha256(source.read_bytes()).hexdigest() != plan['export_sha256']:
+        raise ValueError('The prepared reading export changed. Prepare a fresh release.')
+
+
+def published_reading_ids(root, baseline):
+    if 'transcribed_ids' in baseline:
+        return set(baseline['transcribed_ids'])
+    # Older verified baselines saved the immutable index paths without a reading list.
+    indexes = [name for name in baseline['files'] if re.fullmatch(r'data/list-[a-f0-9]{64}\.json', name)]
+    if not indexes:
+        raise ValueError('The verified archive baseline is missing its browse indexes.')
+    identifiers = set()
+    for name in indexes:
+        payload = (root / name).read_bytes()
+        if sha256(payload).hexdigest() != Path(name).stem.removeprefix('list-'):
+            raise ValueError(f'The previously verified archive index changed: {name}')
+        identifiers.update(row['id'] for row in json.loads(payload) if row['has_text'])
+    return identifiers
+
+
 def asset(root, kind, data):
     payload = json_bytes(data)
     name = f'data/{kind}-{sha256(payload).hexdigest()}.json'
@@ -49,6 +71,21 @@ def browse_details(letter, source):
     return details
 
 
+def recorded_languages(letter):
+    field = letter.get('metadata', {}).get('language') or {}
+    # Keep all languages in the saved reading even if its normalized value names only one.
+    value = field.get('value') or field.get('normalized') or ''
+    aliases = {'en': 'English', 'eng': 'English', 'es': 'Spanish', 'spa': 'Spanish'}
+    languages = {}
+    for part in re.split(r'\s*(?:[,;/+&]|\band\b)\s*', value, flags=re.I):
+        label = ' '.join(part.split())
+        if label.casefold() in {'', 'und', 'undetermined', 'unknown'}:
+            continue
+        label = aliases.get(label.casefold(), label)
+        languages.setdefault(label.casefold(), label)
+    return list(languages.values())
+
+
 def build(root: Path, folder, links, unresolved):
     lists = defaultdict(list)
     postings = defaultdict(lambda: defaultdict(list))
@@ -75,7 +112,8 @@ def build(root: Path, folder, links, unresolved):
                                       series=source['series'], holding=source['holding'], item_id=source['item_id'],
                                       summary=summary, evidence=source.get('field_evidence', ''),
                                       source_url=source['url'], scans=len(letter['scans']),
-                                      has_text=bool(letter['pages']), **details))
+                                      has_text=bool(letter['pages']), languages=recorded_languages(letter),
+                                      **details))
         text = [sentence for page in letter['pages'] for sentence in
                 [page['text'], *(note['text'] for note in page['annotations'])]]
         for term in sorted(set(words(' '.join(text)))):

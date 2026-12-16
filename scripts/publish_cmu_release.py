@@ -3,12 +3,14 @@
 import argparse
 from copy import deepcopy
 from hashlib import sha256
+import json
 from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from uuid import uuid4
 
 PROJECT = Path(__file__).resolve().parents[1]
 WORK = PROJECT / 'local' / 'cmu-diplodocus-douglass'
@@ -16,8 +18,9 @@ sys.path.insert(0, str(PROJECT))
 sys.path.insert(0, str(WORK))
 
 from correspondence.discovery import stable
-from correspondence.storage import Store
+from correspondence.storage import Store, atomic_bytes, lock
 from scripts.cmu_publication import build as build_archive
+from scripts.cmu_publication import published_reading_ids, verify_staged_export
 from scripts.cmu_reader import homepage_entry, reader_analytics, reader_index, reader_script
 
 from batch import all_records, filename_stem, item_pages, public_basis
@@ -26,6 +29,9 @@ from publish_pilot import BATCH, DRIVE, READER, WEBSITE, attribution, read
 
 
 SITE = WORK / 'batch-site'
+WORKING_EXPORT = WORK.parent / 'full-exports' / 'viewer.json'
+FROZEN_EXPORT = WORK / 'publication-viewer-snapshot.json'
+UPLOAD_PLAN = WORK / 'batch-website-upload.json'
 SUBPAGE = 'letter-reader/diplodocus-and-earl-douglass'
 SUBPAGE_FILES = tuple(f'{SUBPAGE}/{name}' for name in ('index.html', 'catalogue.css', 'catalogue.js', 'archive-data.js'))
 SUBPAGE_SOURCE = PROJECT / 'website' / SUBPAGE
@@ -125,17 +131,44 @@ def untranscribed_scans(archive, inventory):
     return scans
 
 
-def prepare(reader, *, require_all_pages=False):
-    store = Store(WORK.parent / 'full-collection')
-    inventory = store.latest('inventory')
-    export = read(WORK.parent / 'full-exports' / 'viewer.json')
+def check_snapshot_scans(archive, record):
+    fields = ('path', 'sha256', 'size', 'order')
+    expected = [(page.get('drive_relative_path') or f'{BATCH}/{Path(page["drive_path"]).name}',
+                 page['sha256'], page['bytes'], page['position']) for page in item_pages(archive)]
+    actual = [tuple(scan.get(key) for key in fields) for scan in record.get('scans', []) if scan['status'] == 'ready']
+    if not expected or actual != expected:
+        raise ValueError(f'Snapshot scans do not match the archived page order for CMU item {archive["node"]}')
+
+
+def read_snapshot():
+    # Read a separate directory entry so Windows can replace viewer.json while it is open.
+    pinned = WORK / f'.viewer-snapshot-{uuid4().hex}.json'
+    pinned.hardlink_to(WORKING_EXPORT)
+    try:
+        return pinned.read_bytes()
+    finally:
+        pinned.unlink()
+
+
+def prepare(reader, *, require_all_pages=False, snapshot=False):
+    payload = read_snapshot() if snapshot else WORKING_EXPORT.read_bytes()
+    export = json.loads(payload)
+    if export.get('schema_version') != 1:
+        raise ValueError('Unsupported correspondence viewer export')
+    ids_file = WORK / 'public-catalogue-ids.json'
+    if snapshot:
+        issued_ids = read(ids_file)
+    else:
+        inventory = Store(WORK.parent / 'full-collection').latest('inventory')
+        inventory_ids = {r['group_key']: r['letter_id'] for r in inventory['letters'] if r['active']}
     original = read(BASELINE)
     copy_evidence = {node: pair['evidence'] for pair in read(WORK / 'copy-evidence.json') for node in pair['nodes']}
     source_dir = WORK / 'batch-publication-source'
     records = {r['letter_id']: r for r in export['letters'] if r['active'] and r['hints'].get('folder') == BATCH}
-    inventory_ids = {r['group_key']: r['letter_id'] for r in inventory['letters'] if r['active']}
     previous = {r['letter_id']: r for f in original['folders'] if f['name'] == BATCH for r in f['letters']}
     previous_archive = read(ARCHIVE_BASELINE) if ARCHIVE_BASELINE.exists() else {}
+    if snapshot and not previous_archive.get('manifest_sha256'):
+        raise ValueError('A verified public archive is required before publishing a snapshot')
     old_scans = {s['path']: s.get('revision') for row in previous.values() for s in row['scans']}
     old_scans.update(previous_archive.get('scans', {}))
     public_id_map, citations, include_text, new_entries = {}, {}, set(), []
@@ -143,9 +176,17 @@ def prepare(reader, *, require_all_pages=False):
     if len(archives) != 1142 or any(not item.get('source_archive_id') or item.get('inventory_error') for item in archives):
         raise ValueError('Both archive inventories must be reconciled before the bulk catalogue release')
     for archive in archives:
-        group = 'override:cmu-' + archive['source_archive_id']
-        identifier = stable('ltr_', inventory['collection_id'], group)
-        if identifier in public_id_map.values() or inventory_ids.get(group, identifier) != identifier:
+        if snapshot:
+            identifier = issued_ids.get(archive['node'])
+            if identifier not in records:
+                raise ValueError(f'CMU item {archive["node"]} is missing from the snapshot')
+            check_snapshot_scans(archive, records[identifier])
+        else:
+            group = 'override:cmu-' + archive['source_archive_id']
+            identifier = stable('ltr_', inventory['collection_id'], group)
+            if inventory_ids.get(group, identifier) != identifier:
+                raise ValueError(f'Unexpected archival identifier {identifier}')
+        if identifier in public_id_map.values():
             raise ValueError(f'Unexpected or duplicate archival identifier {identifier}')
         public_id_map[archive['node']] = identifier
         row, citation = archive_entry(archive, identifier, copy_evidence)
@@ -155,7 +196,7 @@ def prepare(reader, *, require_all_pages=False):
             include_text.add(identifier)
             row = deepcopy(current)
         else:
-            row['scans'] = untranscribed_scans(archive, inventory)
+            row['scans'] = deepcopy(current['scans']) if snapshot else untranscribed_scans(archive, inventory)
             if row['scans']:
                 row['execution'] = 'Scans available'
         for scan in row['scans']:
@@ -202,51 +243,62 @@ def prepare(reader, *, require_all_pages=False):
     manifest, archive_files = build_archive(SITE / SUBPAGE, folder, data['links'], data['unresolved'])
     if previous_archive and set(old_scans) - {scan['path'] for row in folder['letters'] for scan in row['scans']}:
         raise ValueError('A previously published archive scan would disappear')
+    if snapshot and (new_paths or published_reading_ids(SITE / SUBPAGE, previous_archive) - include_text):
+        raise ValueError('The snapshot changes published scans or drops a published reading. Prepare a regular release instead.')
     merged = dict(original, folders=[f for f in original['folders'] if f['name'] != BATCH],
                   links=[link for link in original['links'] if link['from_letter'] not in public_ids],
                   unresolved=[ref for ref in original['unresolved'] if ref['from_letter'] not in public_ids])
     reader.write_changed(SITE / reader.CATALOGUE, reader.json_bytes(merged))
-    json_write(WORK / 'public-catalogue-ids.json', public_id_map)
-    stage_layout(reader, SITE)
+    if not snapshot:
+        json_write(ids_file, public_id_map)
+        stage_layout(reader, SITE)
     new_archive_files = archive_files - set(previous_archive.get('files', []))
     previous_layout = previous_archive.get('layout', {})
-    changed_layout = [name for name in LAYOUT_FILES
-                      if previous_layout.get(name) != sha256((SITE / name).read_bytes()).hexdigest()]
+    changed_layout = [name for name in LAYOUT_FILES if not snapshot
+                      and previous_layout.get(name) != sha256((SITE / name).read_bytes()).hexdigest()]
     sources = [*[scan for scan in scans if scan in new_paths],
                *[f'{SUBPAGE}/{file}' for file in sorted(new_archive_files)],
                *[file for file in changed_layout if file not in ENTRY_FILES]]
-    catalogue = [reader.CATALOGUE] if (SITE / reader.CATALOGUE).read_bytes() != BASELINE.read_bytes() else []
+    catalogue = [reader.CATALOGUE] if not snapshot and (SITE / reader.CATALOGUE).read_bytes() != BASELINE.read_bytes() else []
     manifest_changed = sha256((SITE / MANIFEST).read_bytes()).hexdigest() != previous_archive.get('manifest_sha256')
     entry_files = [name for name in ENTRY_FILES if name in changed_layout]
     manifest_files = [MANIFEST] if manifest_changed else []
     approved_files = {name: sha256((SITE / name).read_bytes()).hexdigest()
                       for name in [*sources, *entry_files, *manifest_files, *catalogue]}
-    json_write(WORK / 'batch-website-upload.json', dict(baseline_sha256=sha256(BASELINE.read_bytes()).hexdigest(),
+    if snapshot:
+        atomic_bytes(FROZEN_EXPORT, payload)
+    json_write(UPLOAD_PLAN, dict(baseline_sha256=sha256(BASELINE.read_bytes()).hexdigest(),
                        archive_baseline_sha256=previous_archive.get('manifest_sha256'), assets=sources,
                        manifest=manifest_files, entries=entry_files, catalogue=catalogue, files_sha256=approved_files,
-                       export_sha256=sha256((WORK.parent / 'full-exports' / 'viewer.json').read_bytes()).hexdigest(),
+                       export_sha256=sha256(payload).hexdigest(), snapshot=snapshot,
+                       exported_at=export.get('exported_at'),
                        records=manifest['records'], scans=manifest['pages']))
     print(f'Prepared {len(new_entries)} source records, {len(include_text)} transcripts, and {len(scans)} JPEGs. '
           f'{len(new_paths)} new JPEGs, {len(new_archive_files)} new archive JSON files, and {len(changed_layout)} updated reader files.')
 
 
-if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['prepare', 'dry-run', 'publish', 'prepare-layout', 'publish-layout'])
-    parser.add_argument('--require-all-pages', action='store_true')
-    args = parser.parse_args()
-    sys.path.insert(0, str(WEBSITE))
-    import publish_webpage as publisher
+def verify_release():
+    plan = read(UPLOAD_PLAN)
+    command = [sys.executable, str(PROJECT / 'scripts/verify_cmu_release.py'), '--require-all-pages']
+    if plan.get('snapshot'):
+        command.append('--archive-only')
+    subprocess.run(command, check=True)
+    if not plan.get('snapshot'):
+        subprocess.run([sys.executable, str(WORK / 'batch.py'), 'manifest'], check=True)
 
+
+def release(publisher, args):
     if args.action == 'prepare':
-        prepare(publisher, require_all_pages=args.require_all_pages)
+        prepare(publisher, require_all_pages=args.require_all_pages, snapshot=args.snapshot)
     elif args.action == 'prepare-layout':
         stage_layout(publisher, SITE)
         print('\n'.join(LAYOUT_FILES))
     elif args.action == 'publish-layout':
         publish_layout(publisher)
+    elif args.action == 'verify':
+        verify_release()
     else:
-        plan = read(WORK / 'batch-website-upload.json')
+        plan = read(UPLOAD_PLAN)
         allowed_asset = rf'{re.escape(SUBPAGE)}/data/(?:list|record|terms)-[a-f0-9]{{64}}\.json'
         if (plan['catalogue'] not in ([], [publisher.CATALOGUE]) or plan['manifest'] not in ([], [MANIFEST]) or
             any(name not in ENTRY_FILES for name in plan['entries']) or not all(
@@ -255,13 +307,15 @@ if __name__ == '__main__':
             for name in plan['assets']
         )):
             raise ValueError('Unexpected public upload path')
-        if sha256((WORK.parent / 'full-exports' / 'viewer.json').read_bytes()).hexdigest() != plan['export_sha256']:
-            raise ValueError('The working export changed after staging. Prepare a fresh release.')
+        verify_staged_export(plan, WORKING_EXPORT, FROZEN_EXPORT)
         paths = set(plan['assets'] + plan['entries'] + plan['manifest'] + plan['catalogue'])
         if paths != set(plan['files_sha256']) or any(
             sha256((SITE / name).read_bytes()).hexdigest() != plan['files_sha256'][name] for name in paths
         ):
             raise ValueError('The staged release files changed. Prepare a fresh release.')
+        if plan.get('snapshot') and (plan['entries'] or plan['catalogue'] or
+                                     any(not re.fullmatch(allowed_asset, name) for name in plan['assets'])):
+            raise ValueError('A transcription snapshot may publish archive data only')
         homepage = []
         if args.action == 'publish':
             import requests
@@ -298,3 +352,23 @@ if __name__ == '__main__':
             if current.content != home.content:
                 raise ValueError('The homepage changed during publication. The archive is live. Reconcile its homepage links in the website project.')
             publisher.transfer_batches(SITE, [('Homepage archive entry', homepage)], False, command, publisher.DESTINATION, env)
+        if args.verify:
+            verify_release()
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('action', choices=['prepare', 'dry-run', 'publish', 'verify', 'prepare-layout', 'publish-layout'])
+    parser.add_argument('--require-all-pages', action='store_true')
+    parser.add_argument('--snapshot', action='store_true', help='Stage completed readings during transcription')
+    parser.add_argument('--verify', action='store_true', help='Verify before releasing the publication lock')
+    args = parser.parse_args()
+    if args.snapshot and args.action != 'prepare':
+        parser.error('--snapshot requires prepare')
+    if args.verify and args.action != 'publish':
+        parser.error('--verify requires publish')
+    sys.path.insert(0, str(WEBSITE))
+    import publish_webpage as publisher
+
+    with lock(WORK / 'website-release.lock'):
+        release(publisher, args)

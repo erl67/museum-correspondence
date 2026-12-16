@@ -24,17 +24,53 @@ def reader_script(text):
     const archiveURL = new URL('./{DIRECTORY}/', readerURL);
     let archiveRandomPool, currentArchiveId;
     """)
-    change('function renderShareLink(parent, id) {\n  const url = letterUrl(id);\n  const share', """
-    function renderShareLink(parent, id, compact = false) {
-      const url = compact ? new URL('/letter/' + encodeURIComponent(id), location.origin).href : letterUrl(id);
-      const share""")
-    change("const button = element('button', 'Copy letter link', share);",
-           "const button = element('button', compact ? 'Copy link' : 'Copy letter link', share);")
+    change('function renderShareLink(parent, id) {', """
+    function renderArchiveShareLink(parent, id) {
+      const address = new URL('/letter/' + encodeURIComponent(id), location.origin).href;
+      const button = element('button', null, parent, 'archive-share');
+      button.type = 'button';
+      button.title = 'Share record';
+      button.setAttribute('aria-label', 'Share record');
+      const namespace = 'http://www.w3.org/2000/svg';
+      const icon = document.createElementNS(namespace, 'svg');
+      for (const [name, value] of Object.entries({viewBox: '0 0 24 24', width: 18, height: 18, fill: 'none',
+        stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true'})) {
+        icon.setAttribute(name, value);
+      }
+      const mark = document.createElementNS(namespace, 'path');
+      const sharePath = 'M12 15V3m-5 5 5-5 5 5M4 13v7h16v-7';
+      mark.setAttribute('d', sharePath);
+      icon.append(mark);
+      button.append(icon);
+      const status = element('span', null, parent, 'archive-share-status');
+      status.setAttribute('role', 'status');
+      let reset;
+      button.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(address);
+        } catch {
+          window.prompt('Copy record link', address);
+          return;
+        }
+        mark.setAttribute('d', 'm5 12 4 4L19 6');
+        button.dataset.copied = 'true';
+        status.textContent = 'Record link copied.';
+        clearTimeout(reset);
+        reset = setTimeout(() => {
+          mark.setAttribute('d', sharePath);
+          delete button.dataset.copied;
+          status.textContent = '';
+        }, 2000);
+      });
+    }
+
+    function renderShareLink(parent, id) {
+    """)
     change('function renderNavigation(root, navigation, position) {',
            'function renderNavigation(root, navigation, position, letter) {')
     change("  const back = element('a', '← All letters', nav, 'button');\n  back.href = readerURL.href + (navigation ? '?folder=' + encodeURIComponent(navigation.folder) : '');", """
       const archived = Boolean(navigation?.archive);
-      const back = element('a', archived ? 'Browse all records' : '← All letters', nav, 'button');
+      const back = element('a', archived ? 'All archive records' : '← All letters', nav, 'button');
       back.href = archived ? archiveURL.href : readerURL.href + (navigation ? '?folder=' + encodeURIComponent(navigation.folder) : '');
     """)
     change("  element('span', folderLabel(navigation.folder) + (navigation.position ? ' · Letter ' + navigation.position + ' of ' + navigation.total : ' · Retired record'), nav, 'nav-position');", """
@@ -47,7 +83,7 @@ def reader_script(text):
     change("    } else element('span', label, steps, 'button disabled').setAttribute('aria-disabled', 'true');\n  }\n}\nfunction relationshipLabel", """
         } else element('span', label, steps, 'button disabled').setAttribute('aria-disabled', 'true');
       }
-      if (archived && position === 'top') renderShareLink(nav, letter.letter_id, true);
+      if (archived && position === 'top') renderArchiveShareLink(nav, letter.letter_id);
     }
     function relationshipLabel""")
     change("  if (result.navigation) element('p', folderLabel(result.navigation.folder), heading, 'eyebrow');\n  element('h2', displayValue(letter, 'sender') + ' → ' + displayValue(letter, 'recipient'), heading);\n  element('p', displayValue(letter, 'date') + ' · ' + countLabel(letter.scans.length, 'page'), heading, 'muted');\n  if (letter.sort_basis === 'filename hint') element('p', 'Filename hint · unverified', heading, 'field-note');\n  renderNavigation(root, result.navigation, 'top');", """
@@ -68,7 +104,10 @@ def reader_script(text):
     """)
     change("    const source = element('p', null, summary, 'muted');\n    element('a', archive.source + ' source record', source).href = archive.url;\n    source.append(document.createTextNode(' · Original repository ' + archive.repository));\n    element('p', archive.collection + ' · ' + archive.rights, summary, 'muted');", r"""
         const source = element('p', null, summary, 'archive-source muted');
-        element('a', 'CMU Library Scan', source).href = archive.url;
+        const scan = element('a', 'CMU Library Scan', source);
+        scan.href = archive.url;
+        scan.target = '_blank';
+        scan.rel = 'noopener noreferrer';
         const collection = result.navigation?.collection === 'douglass' ? 'Douglass archive' : 'Diplodocus archive';
         if (archive.repository) element('span', archive.repository, source);
         element('span', [collection, archive.holding, archive.genre].filter(Boolean).join(' · '), source);
@@ -160,6 +199,7 @@ def reader_script(text):
       const details = element('details', null, root, 'provenance');
       details.hidden = Boolean(archive && !letter.pages.length);
     """)
+    change('  ornisTopics(root, letter);', '  if (!archive) ornisTopics(root, letter);')
     change('function openLetter(id) {', 'async function openLetter(id) {')
     change('    const position = folder.letters.findIndex(letter => letter.letter_id === id);',
            '    if (folder.archive_catalogue) continue;\n    const position = folder.letters.findIndex(letter => letter.letter_id === id);')
@@ -180,8 +220,11 @@ def reader_script(text):
             currentArchiveId = id;
             document.title = row.display_title || row.title;
             document.body.dataset.cmuRecord = 'true';
-            randomLetter?.setAttribute('aria-label', 'Open a random archive record');
-            if (randomLetter) randomLetter.title = 'Open a random archive record';
+            if (randomLetter) {{
+              randomLetter.setAttribute('aria-label', 'Open a random transcribed record');
+              randomLetter.title = 'Open a random transcribed record';
+              randomLetter.disabled = !records.some(record => record.has_text && record.id !== id);
+            }}
             const headerLink = document.getElementById('reader-home');
             headerLink.textContent = 'Diplodocus / Douglass Correspondence Archive';
             headerLink.href = archiveURL.href;
@@ -262,11 +305,11 @@ def reader_index(text):
     text = replace_once(text, '<script src="../assets/analytics.js?v=3" defer>',
                         f'<script src="./{DIRECTORY}/analytics.js?v=1" defer>')
     text = replace_once(text, '<script src="./reader.js?v=3" defer>',
-                        f'<script src="./{DIRECTORY}/archive-data.js?v=3" defer></script>\n'
-                        '  <script src="./reader.js?v=11" defer>')
+                        f'<script src="./{DIRECTORY}/archive-data.js?v=4" defer></script>\n'
+                        '  <script src="./reader.js?v=13" defer>')
     return replace_once(text, '<link rel="stylesheet" href="../assets/birds.css">',
                         '<link rel="stylesheet" href="../assets/birds.css">\n'
-                        f'  <link rel="stylesheet" href="./{DIRECTORY}/catalogue.css?v=8">')
+                        f'  <link rel="stylesheet" href="./{DIRECTORY}/catalogue.css?v=16">')
 
 
 def reader_analytics(text):

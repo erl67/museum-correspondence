@@ -110,16 +110,7 @@ above. You do not need to activate the virtual environment or install Node.js to
 
 ## 3. Set up the API key
 
-Keep your existing `.env` file if it already contains your Gemini API key. If it is missing,
-create it without overwriting an existing file:
-
-```powershell
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-notepad .env
-```
-
-In Notepad, set `GEMINI_API_KEY=your_actual_key`, save, and close the file. Keep the key
-private. The transcription commands below explicitly load this file.
+Set `GEMINI_API_KEY` in your local `.env` file. The transcription commands below load this file.
 
 The built-in daily limit is 100 attempts. This collection uses `{"daily_limit": 450}` in
 `local/config.json`. Pass `--config "local/config.json"` before the transcription command to
@@ -186,7 +177,9 @@ for a group of documents with similar layouts or terminology. The same guide app
 every selected document. Select that group by explicit IDs when it is smaller than all pending
 records. The complete prompt is saved with the request and contributes to its cache identity.
 
-For the CMU archives, run these from the correspondence repository in PowerShell.
+For the CMU Libraries Diplodocus / Douglass Correspondence Archive, the
+[CMU transcription guide](cmu/README.md) explains prompt assembly and response checks.
+Run these from the correspondence repository in PowerShell.
 
 ```powershell
 .\scripts\Transcribe-CmuBatch.ps1 -PlanOnly -Limit 60

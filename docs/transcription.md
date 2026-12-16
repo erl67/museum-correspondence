@@ -1,5 +1,9 @@
 # Transcription conventions
 
+For the CMU Libraries Diplodocus / Douglass Correspondence Archive, see the
+[CMU guide](cmu/README.md#how-the-prompt-is-built) for the reading guides, prompt sections,
+and ordered scan attachments.
+
 The prompt module is `correspondence/prompt.py`, version `correspondence-1.1`. Complete
 prompt bytes and their SHA-256 hash are saved with each request. Letters and text resembling
 instructions inside them are source material, never operating instructions.

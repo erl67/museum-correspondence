@@ -12,8 +12,8 @@ remain separate.
 
 The Python command line processes the working collection on Google Drive. The public website
 serves mirrored copies of the scans and transcription outputs. The former Google Apps Script
-viewer is retained as a reference. The correspondence reader links to the Diplodocus and
-Earl Douglass archives below its letter folders. See [the archive reader](docs/outputs.md#diplodocus-and-earl-douglass).
+viewer is retained as a reference. The correspondence reader also links to the
+[CMU Libraries Diplodocus / Douglass Correspondence Archive](#cmu-libraries-diplodocus--douglass-correspondence-archive).
 The current `test/inputs` contains 25 tracked JPEGs
 in two correspondent folders, forming eight provisional letters with 2, 4, 2, 4, 2, 7, 3,
 and 1 ordered pages. The original six scans remain byte-identical after their external move
@@ -24,12 +24,66 @@ fixtures, not verified reference transcriptions, and do not establish confirmed 
 
 | Task | Guide |
 | --- | --- |
+| Transcribe CMU archive material or inspect its Gemini prompt | [CMU archive transcription guide](docs/cmu/README.md) |
 | Add a newly scanned correspondent folder | [Add a batch to the existing collection](docs/drive-transcription.md#add-a-new-folder-to-the-existing-collection) |
 | Reread one letter or a selected set | [Rerunning letters](docs/rerunning.md) |
 | Supply recognition notes for an individual writer | [Handwriting recognition and writer profiles](docs/handwriting.md) |
 | Understand how IDs are created and retained | [Letter IDs, image IDs and revisions](docs/schema.md#identity-and-inventory) |
 | Understand report and viewer updates | [Outputs and automatic updates](docs/outputs.md) |
 | Set up the Drive collection for the first time | [Drive transcription guide](docs/drive-transcription.md) |
+
+## CMU Libraries Diplodocus / Douglass Correspondence Archive
+
+The CMU archive covers letters, telegrams, field notes, reports, forms, maps, photographs,
+and printed material from the Carnegie Museum of Natural History's Diplodocus and Earl
+Douglass collections. The batch uses Gemini to read one complete archival item at a time.
+The [CMU transcription guide](docs/cmu/README.md) follows an item from the queue through the
+prompt, the response checks, and the saved transcription.
+
+### How the Gemini prompt works
+
+The batch reads the existing inventory and journal, sorts unfinished items by CMU catalogue date,
+and selects one [document reading guide](scripts/cmu-reading-guides) per item. The guide helps
+Gemini read the layout and vocabulary of a letter, form, report, map, photograph, or printed item.
+For example, the form guide asks it to keep quantities, weights, and consignees aligned with
+their rows. The letter guide emphasizes fossil names, quarry labels, dates, and enclosures.
+
+[The prompt builder](correspondence/prompt.py) assembles four text sections in this order.
+
+1. **Shared transcription rules.** Read all pages in the original language, preserve spelling and
+   page boundaries, compare repeated letterforms, and mark unresolved text with markers such as
+   `[uncertain: reading]` and `[illegible]`.
+2. **Document reading guidance.** Insert the selected guide for the item.
+3. **Contract skeleton.** Supply a JSON template with one entry per actual image ID, in the correct
+   order. It asks for page text and annotations, a summary, metadata, names and other entities,
+   correspondence references, notes, and optional translations.
+4. **Source context.** Include filename and folder hints, the saved page grouping, and approved
+   names and aliases. The scan must support any reading or identification. A normalized value
+   for search has its own field, alongside the original wording and an exact evidence quote.
+
+The request contains that text, then a label and JPEG for each page. The default model is
+`gemini-3.5-flash-lite` with high thinking and temperature `1.0`. Request preparation can shrink
+submitted copies to fit the request budget while keeping every page in order. The batch saves
+the exact prompt and raw response, checks the returned JSON and page coverage, and saves a
+revision before refreshing the TXT, CSV, and viewer exports. A structurally complete reading and
+staff approval have separate statuses. [Prompt and validation details](docs/cmu/README.md#how-the-prompt-is-built)
+
+### Run or inspect a CMU batch
+
+From PowerShell, use the existing CMU inventory and local configuration.
+
+```powershell
+.\scripts\Transcribe-CmuBatch.ps1 -PlanOnly -Limit 20
+.\scripts\Transcribe-CmuBatch.ps1 -Limit 20
+```
+
+`-PlanOnly` lists the selected items without a Gemini request. `-ArchiveItem 86663` limits the
+queue to that source catalogue number. The batch skips completed items
+and resumes from saved results. See the [CMU guide](docs/cmu/README.md#run-or-inspect-a-batch)
+for configuration, retries, and where to find the exact prompt from a past attempt.
+
+Read the [CMU archive](https://ericlaslo.com/birds/letter-reader/diplodocus-and-earl-douglass/) or
+see the [website release workflow](docs/outputs.md#diplodocus-and-earl-douglass).
 
 ## Scan filenames
 
@@ -93,17 +147,12 @@ set**, filename/folder hints, approved correspondent names/aliases from this sto
 and any explicitly selected handwriting context to Google. Names are candidates for reading
 initials and abbreviations, not proof of a letter's author or approved handwriting examples.
 Requests may incur costs. Confirm the institution's collection-data handling arrangements and
-account allocation before choosing to run them. No live requests were made while implementing
-this version.
+account allocation before choosing to run them.
 
-Copy `.env.example` to `.env` and enter your own key locally. The example contains no key.
-If `.env` already exists, keep it rather than replacing it with the empty example.
-The program reads that file only when explicitly passed; it also supports `GEMINI_API_KEY`
-or `GOOGLE_API_KEY` in the process environment. Never commit credentials.
+Set `GEMINI_API_KEY` in your local `.env` file for the commands below. The CLI also accepts
+`GEMINI_API_KEY` or `GOOGLE_API_KEY` from the process environment when `--env-file` is omitted.
 
 ```powershell
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-# Edit .env locally; do not paste its contents into a report or commit.
 .\.venv\Scripts\python.exe -m correspondence transcribe --letter "LETTER_ID_FROM_INVENTORY" --env-file .env
 .\.venv\Scripts\python.exe -m correspondence transcribe --all --env-file .env
 ```
@@ -128,8 +177,6 @@ Use `transcribe --pending` to process only letters without a current complete re
 regardless of cache age. This is the usual continuation command after exporting saved work.
 For a specific document layout or vocabulary, `--reading-guide PATH` adds instructions
 to the selected requests. See the [Drive transcription guide](docs/drive-transcription.md#5-transcribe).
-The [CMU batch workflow](docs/outputs.md#diplodocus-and-earl-douglass) covers manual PowerShell
-transcription batches and incremental publication of their readings.
 Failed readings print their saved error details in the terminal. If the batch stops, an
 explicit message says that remaining letters were not attempted. A 503 high-demand response
 can exhaust the bounded retries; retry `--pending` later without inventorying again.
@@ -253,7 +300,6 @@ and generated working copies. The public website reads files mirrored to its own
 Google Drive and the Google Apps Script viewer are no longer used to serve the public collection.
 After updating the working collection, refresh the mirror through the website project. See the
 [output and mirror workflow](docs/outputs.md#how-the-website-receives-new-readings).
-For changes limited to the CMU reader interface, use `.\scripts\Publish-CmuBatch.ps1 -PublishLayout`.
 
 Register reusable display aliases and confirm abbreviated catalogue dates through the
 [local review workflow](docs/review.md#standard-catalogue-names). These are separate from
@@ -285,3 +331,12 @@ Original content is licensed under [CC BY-NC 4.0](https://creativecommons.org/li
 The [software terms](LICENSE) allow noncommercial use, modification and sharing of the code.
 Credit the project by name and link to the source where practicable.
 Collection materials and third-party works retain their own terms.
+
+### CMU archive attribution
+
+CMU Libraries provided the digitized scans from the Carnegie Museum of Natural History.
+The Museum Correspondence project handles scan processing, Gemini transcription, and the reader.
+The original documents and scans retain their applicable rights. Consult the rights statement
+on each CMU source record.
+[CMU Libraries Diplodocus Collection](https://digitalcollections.library.cmu.edu/cmu-collection/carnegie-museum-natural-history-diplodocus-collection) ·
+[CMU Libraries Earl Douglass Collection](https://digitalcollections.library.cmu.edu/cmu-collection/carnegie-museum-natural-history-earl-douglass)

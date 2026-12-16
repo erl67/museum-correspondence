@@ -3,7 +3,7 @@
 const pageSize = 50;
 const collectionNames = { diplodocus: 'Diplodocus archive', douglass: 'Douglass archive' };
 const collectionKeys = Object.keys(collectionNames);
-const selectKeys = ['sender', 'recipient', 'year', 'period', 'type', 'view'];
+const selectKeys = ['sender', 'recipient', 'year', 'period', 'type', 'language'];
 const months = 'january february march april may june july august september october november december'.split(' ');
 const nameOrder = new Intl.Collator('en', {sensitivity: 'base', ignorePunctuation: true});
 
@@ -18,7 +18,18 @@ function catalogueEntry(item) {
   const sortDate = `${year || '9999'}-${String(monthIndex < 0 ? 13 : monthIndex + 1).padStart(2, '0')}-${(writtenDate?.[1] || '32').padStart(2, '0')}`;
   return { item, collection: item.collection, year, month: months[monthIndex], sortDate, type: CMUArchive.documentGroup(item.genre),
     sender: personKey(item.sender), recipient: personKey(item.recipient),
+    languages: (item.languages ?? []).map(plainSearch),
     search: CMUArchive.searchable(item) };
+}
+
+function languageOptions(entries) {
+  const choices = new Map();
+  for (const {item, languages} of entries) {
+    languages.forEach((key, index) => {
+      if (!choices.has(key)) choices.set(key, item.languages[index]);
+    });
+  }
+  return [...choices].sort((a, b) => nameOrder.compare(a[1], b[1]));
 }
 
 function personKey(name) {
@@ -48,6 +59,7 @@ function matches(entry, filters, terms, postingLists) {
   }
   if (filters.year !== 'all' && (entry.year || 'undated') !== filters.year) return false;
   if (filters.type !== 'all' && entry.type !== filters.type) return false;
+  if (filters.language && filters.language !== 'all' && !entry.languages.includes(filters.language)) return false;
   if (filters.view === 'scans' && (!entry.item.scans || entry.item.has_text)) return false;
   if (filters.view === 'text' && (!entry.item.scans || !entry.item.has_text)) return false;
   const year = Number(entry.year);
@@ -72,7 +84,7 @@ function pageLink(filters, page) {
   else if (filters.collection.length < collectionKeys.length) {
     for (const collection of filters.collection) url.searchParams.append('collection', collection);
   }
-  for (const key of [...selectKeys, 'q']) {
+  for (const key of [...selectKeys, 'view', 'q']) {
     const value = filters[key];
     if (value && value !== 'all') url.searchParams.set(key, value);
   }
@@ -95,6 +107,7 @@ function render(found, filters, currentPage) {
   const page = Math.min(Math.max(currentPage, 1), totalPages);
   const start = (page - 1) * pageSize;
   count.textContent = `${start + 1}–${Math.min(start + pageSize, found.length)} of ${found.length.toLocaleString()} records`;
+  const showArchive = filters.collection.length === collectionKeys.length;
   const yearCounts = new Map();
   for (const {year} of found) yearCounts.set(year, (yearCounts.get(year) || 0) + 1);
   let previousYear, previousMonth, list;
@@ -115,18 +128,23 @@ function render(found, filters, currentPage) {
     }
     if (!list) list = make('ul', '', results, 'archive-list');
     const row = make('li', '', list);
-    const link = make('a', '', row, 'archive-row');
+    const summary = entry.item.summary?.trim();
+    const link = make('a', '', row, summary ? 'archive-row has-summary' : 'archive-row');
     link.href = new URL('/letter/' + encodeURIComponent(entry.item.id), location.origin);
-    make('span', entry.item.display_title || entry.item.title, link, 'archive-title');
-    const description = [entry.item.date, collectionNames[entry.collection], entry.item.genre];
-    const metadata = make('span', '', link, 'archive-meta');
-    description.filter(Boolean).forEach((value, i) => {
-      const part = make('span', '', metadata);
-      if (i) make('span', ' · ', part, 'archive-meta-separator');
-      part.append(value);
-    });
-    const scans = entry.item.scans;
-    if (scans) make('span', CMUArchive.pageLabel(scans, entry.item.has_text), link, 'archive-access');
+    const details = make('span', '', link, 'archive-row-details');
+    make('span', entry.item.display_title || entry.item.title, details, 'archive-title');
+    const {date, genre, scans, has_text: hasText} = entry.item;
+    if (date || genre) {
+      const metadata = make('span', '', details, 'archive-meta');
+      if (date) make('span', date, metadata);
+      if (genre) make('span', genre, metadata);
+    }
+    if (summary) make('span', summary, link, 'archive-summary');
+    if (scans || showArchive) {
+      const access = make('span', '', link, 'archive-access');
+      if (scans) make('span', CMUArchive.pageLabel(scans, hasText), access);
+      if (showArchive) make('span', collectionNames[entry.collection], access, 'archive-collection');
+    }
   }
   if (totalPages <= 1) return;
   pager.hidden = false;
@@ -146,11 +164,20 @@ async function start() {
     return;
   }
   const params = new URLSearchParams(location.search);
+  // Keep existing shared availability links working after replacing the dropdown.
+  let view = ['scans', 'text'].includes(params.get('view')) ? params.get('view') : '';
   const requestedCollections = params.getAll('collection');
-  const collectionButtons = [...form.querySelectorAll('button[data-collection]')];
+  const collectionControls = Array.from(form.querySelectorAll('.collection-control'), group => ({
+    show: group.querySelector('[data-collection]'),
+    hide: group.querySelector('.collection-hide'),
+  }));
+  const setCollection = ({show, hide}, included) => {
+    show.disabled = included;
+    hide.disabled = !included;
+  };
   const selectCollections = keys => {
-    for (const button of collectionButtons) {
-      button.setAttribute('aria-pressed', String(keys.includes(button.dataset.collection)));
+    for (const control of collectionControls) {
+      setCollection(control, keys.includes(control.show.dataset.collection));
     }
   };
   if (requestedCollections.some(value => collectionKeys.includes(value)) || requestedCollections.includes('none')) {
@@ -167,23 +194,32 @@ async function start() {
   for (const year of [...new Set(entries.map(entry => entry.year).filter(Boolean))].sort()) {
     make('option', year, form.elements.namedItem('year')).value = year;
   }
+  for (const [key, label] of languageOptions(entries)) {
+    make('option', label, form.elements.namedItem('language')).value = key;
+  }
   for (const key of selectKeys) {
     const control = form.elements.namedItem(key);
     const values = Array.from(control.options, option => option.value);
     const requested = params.get(key);
-    const value = key === 'sender' || key === 'recipient' ? personKey(requested) : requested;
+    let value = requested;
+    if (key === 'sender' || key === 'recipient') value = personKey(requested);
+    if (key === 'language') value = plainSearch(requested);
     if (values.includes(value)) control.value = value;
   }
   form.elements.namedItem('q').value = (params.get('q') || '').slice(0, 200);
   form.hidden = false;
   const filters = () => {
     const data = Object.fromEntries(new FormData(form));
-    const collection = collectionButtons.filter(button => button.getAttribute('aria-pressed') === 'true')
-      .map(button => button.dataset.collection);
-    return {...data, collection, q: data.q.trim()};
+    const collection = collectionControls.filter(control => control.show.disabled)
+      .map(control => control.show.dataset.collection);
+    return {...data, collection, view, q: data.q.trim()};
   };
+  const random = document.getElementById('random-letter');
+  const randomPool = collections => entries.filter(entry => !collections.length || collections.includes(entry.collection))
+    .map(entry => entry.item);
   let searchVersion = 0;
   const show = async (selected, page) => {
+    random.disabled = !randomPool(selected.collection).some(row => row.has_text);
     const version = ++searchVersion;
     const terms = CMUArchive.searchTerms(selected.q);
     let postings;
@@ -207,24 +243,27 @@ async function start() {
   };
   form.addEventListener('submit', go);
   form.addEventListener('change', event => { if (event.target.name !== 'q') go(event); });
-  for (const button of collectionButtons) {
-    button.addEventListener('click', event => {
-      button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
+  for (const control of collectionControls) {
+    control.show.addEventListener('click', event => {
+      setCollection(control, true);
+      control.hide.focus();
+      go(event);
+    });
+    control.hide.addEventListener('click', event => {
+      setCollection(control, false);
+      control.show.focus();
       go(event);
     });
   }
   document.getElementById('clear-filters').addEventListener('click', event => {
     form.reset();
+    view = '';
     selectCollections(collectionKeys);
     go(event);
     form.elements.namedItem('q').focus();
   });
-  const random = document.getElementById('archive-random');
-  random.disabled = false;
   random.addEventListener('click', () => {
-    const collections = filters().collection;
-    const pool = entries.filter(entry => !collections.length || collections.includes(entry.collection));
-    const row = CMUArchive.randomRecord(pool.map(entry => entry.item));
+    const row = CMUArchive.randomRecord(randomPool(filters().collection));
     if (row) location.assign(new URL('/letter/' + row.id, location.origin));
   });
   show(filters(), Number.parseInt(params.get('page'), 10) || 1);

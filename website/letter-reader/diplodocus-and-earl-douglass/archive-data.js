@@ -83,7 +83,7 @@ const CMUArchive = (() => {
   }
 
   function randomRecord(rows, currentId) {
-    const pool = rows.filter(row => row.id !== currentId);
+    const pool = rows.filter(row => row.has_text && row.id !== currentId);
     return pool[Math.floor(Math.random() * pool.length)];
   }
 

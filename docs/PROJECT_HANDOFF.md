@@ -43,12 +43,19 @@ the global `--local-exports-only` flag. This keeps working outputs local for tha
 and leaves the previous Drive copies intact. Build the website input from eligible records.
 
 The Bird Projects homepage and the expandable archive sections below the main reader's letter
-folders link to the standalone CMU archive catalogue. Its individual records use the shared
+folders link to the CMU Libraries Diplodocus / Douglass Correspondence Archive. The
+[CMU transcription guide](cmu/README.md) is the reference for the batch, prompt construction,
+and response handling. The repository documentation credits CMU Libraries for the digitized
+scans and links to both source collections. Each CMU source record carries its
+item-level rights statement. Archive records use the shared
 `/letter/<id>` route. Keep the source manifest alongside the store and prepare each
 transcription release with `scripts/Publish-CmuBatch.ps1`. Publication is a separate operator action.
 The [incremental mirror workflow](outputs.md#diplodocus-and-earl-douglass) reuses the published scans
 and includes the changed record and search files. `scripts/Publish-CmuBatch.ps1 -PublishLayout`
 publishes the reader interface separately while transcription is in progress.
+Use `scripts/Publish-CmuBatch.ps1 -PrepareSnapshot` to stage completed readings during transcription.
+The snapshot uses the last fully written viewer export and keeps its publication verification separate
+from the active journal and working exports.
 The CMU transcription queue reads the journal and orders unfinished items across both collections
 by catalogue date. An isolated 503 after retries leaves its document pending. A sustained outage or
 quota stop pauses the queue with the saved progress available for the next run.

@@ -4,6 +4,8 @@ param(
     [switch] $Publish,
     [Parameter(Mandatory, ParameterSetName = 'PublishLayout')]
     [switch] $PublishLayout,
+    [Parameter(Mandatory, ParameterSetName = 'PrepareSnapshot')]
+    [switch] $PrepareSnapshot,
     [Parameter(Mandatory, ParameterSetName = 'Verify')]
     [switch] $Verify
 )
@@ -25,11 +27,16 @@ try {
         return
     }
     if ($Publish) {
-        Invoke-CmuPython scripts/publish_cmu_release.py publish
+        Invoke-CmuPython scripts/publish_cmu_release.py publish --verify
+        return
     }
-    if ($Verify -or $Publish) {
-        Invoke-CmuPython scripts/verify_cmu_release.py --require-all-pages
-        Invoke-CmuPython "$work/batch.py" manifest
+    if ($Verify) {
+        Invoke-CmuPython scripts/publish_cmu_release.py verify
+        return
+    }
+    if ($PrepareSnapshot) {
+        Invoke-CmuPython scripts/publish_cmu_release.py prepare --require-all-pages --snapshot
+        Write-Output "Prepared from a fixed working export. Review $work/batch-website-upload.json before running with -Publish."
         return
     }
     $pipeline = @('-m', 'correspondence', '--store', 'local/full-collection', '--config', 'local/config.json', '--local-exports-only')
