@@ -41,7 +41,8 @@ For multiple letters, repeat `--letter`:
 .\.venv\Scripts\python.exe -m correspondence --store "local/full-collection" transcribe --letter "FIRST_LETTER_ID" --letter "SECOND_LETTER_ID" --fresh --env-file .env --output "local/full-exports"
 ```
 
-Selection follows inventory order. `--letter`, `--all` and `--pending` are mutually exclusive.
+`--letter` follows inventory order. To request specific unfinished records in a supplied order,
+repeat `--pending-letter`. These options and `--all` or `--pending` are mutually exclusive.
 An unknown or retired selected ID is rejected. Unchanged scans need no inventory refresh;
 transcription checks their bytes against the saved inventory before each request.
 

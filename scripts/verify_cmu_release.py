@@ -1,0 +1,123 @@
+"""Verify the hosted CMU manifest, representative immutable files, and source coverage."""
+
+import argparse
+from collections import Counter
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+import time
+from urllib.parse import quote
+
+import requests
+
+
+WORK = Path(__file__).resolve().parents[1] / 'local' / 'cmu-diplodocus-douglass'
+SITE = 'https://ericlaslo.com'
+ARCHIVE = '/birds/letter-reader/diplodocus-and-earl-douglass/'
+ARCHIVE_DIRECTORY = ARCHIVE.removeprefix('/birds/').rstrip('/')
+SESSION = requests.Session()
+
+
+def fetch(path):
+    response = SESSION.get(SITE + path, params={'verify': str(int(time.time()))}, timeout=30)
+    response.raise_for_status()
+    return response
+
+
+def checked(path, payload):
+    assert sha256(payload).hexdigest() == Path(path).stem.rsplit('-', 1)[-1], path
+    return json.loads(payload)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--require-all-pages', action='store_true')
+    args = parser.parse_args()
+    staged = WORK / 'batch-site' / 'letter-reader'
+    archive = staged / 'diplodocus-and-earl-douglass'
+    reader_script = re.search(r'<script src="\./reader\.js\?v=\d+" defer>',
+                              (staged / 'index.html').read_text(encoding='utf-8'))[0]
+    online = fetch('/birds/letter-reader/catalogue.json')
+    folders = online.json()['folders']
+    assert not any(folder.get('archive_catalogue') for folder in folders)
+    older = [row for folder in folders for row in folder['letters']]
+    assert any(row['letter_id'] == 'ltr_c96bfb206c5e5c608ec2f1416426d2e8' for row in older)
+    live_manifest = fetch(ARCHIVE + 'manifest.json')
+    assert live_manifest.content == (archive / 'manifest.json').read_bytes()
+    manifest = live_manifest.json()
+    index_files = list(manifest['indexes'].values())
+    rows = [row for path in index_files for row in checked(path, fetch(ARCHIVE + path).content)]
+    assert len(rows) == len({row['id'] for row in rows}) == manifest['records'] == 1142
+    assert Counter(row['collection'] for row in rows) == {'diplodocus': 594, 'douglass': 548}
+    postings_file = manifest['terms']['di']
+    assert checked(postings_file, fetch(ARCHIVE + postings_file).content).get('diplodocus')
+    archive_files = {*index_files, *manifest['terms'].values(), *(row['file'] for row in rows)}
+    direct = ['ltr_c96bfb206c5e5c608ec2f1416426d2e8']
+    representative = {86601, 86647, 86654, 86657, 86658, 86659, 86663, 87186, 87226, 87731, 87736}
+    by_collection, scans, links = Counter(), {}, set()
+    verified_pages = 0
+    for row in rows:
+        path = row['file']
+        payload = (archive / path).read_bytes()
+        node = row['node']
+        if node in representative:
+            assert fetch(ARCHIVE + path).content == payload
+            direct.append(row['id'])
+        entry = checked(path, payload)
+        letter = entry['letter']
+        assert letter['letter_id'] == row['id'] and len(letter['scans']) == row['scans']
+        assert bool(letter['pages']) == row['has_text']
+        citation = letter['archive_source']
+        assert citation['url'] == f'https://digitalcollections.library.cmu.edu/node/{node}'
+        assert citation['repository'] == 'Carnegie Museum of Natural History'
+        assert citation['source'] == 'CMU Libraries' and citation['clearance']
+        source = json.loads((WORK / 'items' / f'{node}.json').read_bytes())
+        if row['scans'] or args.require_all_pages:
+            assert len(letter['scans']) == len(source['pages'])
+        if letter['pages']:
+            assert [page['image_id'] for page in letter['pages']] == [scan['image_id'] for scan in letter['scans']]
+        for position, scan in enumerate(letter['scans'], 1):
+            assert scan['order'] == position
+            receipt = json.loads((WORK / 'jpegs' / str(node) / f'{position:03}.json').read_bytes())
+            relative = receipt.get('drive_relative_path') or 'Diplodocus and Earl Douglass/' + Path(receipt['drive_path']).name
+            assert scan['path'] == relative and scan['revision'] == receipt['sha256']
+            if node in representative:
+                response = fetch('/birds/scans/Correspondence/' + quote(scan['path'], safe='/'))
+                assert response.headers['Content-Type'].startswith('image/jpeg')
+                assert sha256(response.content).hexdigest() == scan['revision']
+                verified_pages += 1
+            by_collection[row['collection']] += 1
+            scans[scan['path']] = scan['revision']
+        links.update((link['from_letter'], link['to_letter'], link['relation'])
+                     for link in entry['links'] if link['status'] == 'confirmed')
+        if args.require_all_pages and node == 86654:
+            assert any(ref['reference'].get('date_normalized') == '1899-09-02' for ref in entry['unresolved'])
+    assert len(scans) == manifest['pages']
+    if args.require_all_pages:
+        assert by_collection == {'diplodocus': 908, 'douglass': 1308}, by_collection
+        assert sum(1 for _, _, rel in links if rel == 'encloses') == 1
+        assert sum(1 for _, _, rel in links if rel == 'related_subject') >= 7
+    for identifier in direct:
+        response = fetch('/letter/' + identifier)
+        assert 'letter=' + identifier in response.url and reader_script in response.text
+        print('Verified direct record', identifier, response.status_code)
+    landing = fetch('/birds/letters')
+    assert '/birds/letter-reader/' in landing.url and 'id="archive-search"' not in landing.text
+    homepage = fetch('/birds/').text
+    assert all(f'diplodocus-and-earl-douglass/?collection={collection}' in homepage
+               for collection in ('diplodocus', 'douglass'))
+    layout = {}
+    for filename in ('letter-reader/index.html', 'letter-reader/reader.js',
+                     *(f'{ARCHIVE_DIRECTORY}/{name}' for name in ('index.html', 'archive-data.js', 'catalogue.js', 'catalogue.css', 'analytics.js'))):
+        relative = filename.removeprefix('letter-reader/')
+        url = '/birds/' + (filename.removesuffix('index.html') if filename.endswith('/index.html') else filename)
+        payload = fetch(url).content
+        assert payload == (staged / relative).read_bytes(), filename
+        layout[filename] = sha256(payload).hexdigest()
+    (WORK / 'source' / 'live-catalogue-verified.json').write_bytes(online.content)
+    (WORK / 'source' / 'live-archive-verified.json').write_text(json.dumps(dict(
+        files=sorted(archive_files), scans=scans, ids=[row['id'] for row in rows], layout=layout,
+        manifest_sha256=sha256(live_manifest.content).hexdigest())), encoding='utf-8')
+    print(f'Verified {len(rows)} archive records, {len(older)} existing records, and {len(scans)} public scan references.')
+    print(f'Compared {verified_pages} live JPEGs with original checksums. Verified {len(links)} confirmed archive connections.')

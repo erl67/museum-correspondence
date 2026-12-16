@@ -9,10 +9,10 @@
   <title>Diplodocus and Earl Douglass archives</title>
   <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../../assets/birds.css">
-  <link rel="stylesheet" href="catalogue.css?v=3">
+  <link rel="stylesheet" href="catalogue.css?v=8">
   <script src="analytics.js?v=1" defer></script>
-  <script src="archive-data.js?v=2" defer></script>
-  <script src="catalogue.js?v=3" defer></script>
+  <script src="archive-data.js?v=3" defer></script>
+  <script src="catalogue.js?v=5" defer></script>
 </head>
 <body class="reader cmu-reader">
   <header class="site-header">
@@ -25,11 +25,23 @@
   <main>
     <noscript>Enable JavaScript to search and browse these collections.</noscript>
     <form id="find-records" hidden>
-      <fieldset class="collection-choice">
-        <legend>Collection</legend>
-        <label><input type="checkbox" name="collection" value="diplodocus" checked> Diplodocus archive</label>
-        <label><input type="checkbox" name="collection" value="douglass" checked> Douglass archive</label>
-      </fieldset>
+      <div class="collection-choice" role="group" aria-label="Collection">
+        <button type="button" data-collection="diplodocus" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M1.5 15c3 2 6-.2 8.6-1.1 2.7-.9 4.2.7 5.9-.9 1.3-1.3 1.1-4.6 2.6-6.9 1-1.4 3-1.4 4-0.6l-.4 1.6-2 .6c-.5 2.8-.8 6-2.3 8.8L18 21h-2l-.7-3.3-3 .7-.5 2.6H9.7l-.2-3.4C6 18.7 3.4 17.8 1.5 15Z" fill="#a6c6b7" stroke="#46655b" stroke-width="1.1" stroke-linejoin="round"/>
+            <circle cx="20.8" cy="6.2" r=".55" fill="#46655b"/>
+          </svg>
+          Diplodocus archive
+        </button>
+        <button type="button" data-collection="douglass" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="m13.6 8 2.5 2.5-6.5 6.4-2.5-2.5Z" fill="#e8cca1" stroke="#8a684c" stroke-width="1.2"/>
+            <path d="m14.8 6.8 4.5-4.5 2.5 2.5-4.5 4.5Z" fill="none" stroke="#8a684c" stroke-width="1.5" stroke-linejoin="round"/>
+            <path d="m6.5 12.3 5.2 5.2-2.8 2.8c-1.4 1.4-3.6 1.7-6.3 1.1-.6-2.7-.3-4.9 1.1-6.3Z" fill="#a6c6b7" stroke="#46655b" stroke-width="1.2" stroke-linejoin="round"/>
+          </svg>
+          Earl Douglass archive
+        </button>
+      </div>
       <div class="archive-query">
         <label for="archive-query">Full-text search</label>
         <div class="archive-search-row">
@@ -60,8 +72,8 @@
         </select></label>
         <label>Availability<select name="view">
           <option value="all">All records</option>
-          <option value="scans">Scans in this reader</option>
-          <option value="text">Transcription in this reader</option>
+          <option value="scans">Scans only</option>
+          <option value="text">Scans and transcriptions</option>
         </select></label>
       </div>
     </form>
@@ -71,10 +83,9 @@
   </main>
   <footer class="site-footer">
     <p class="footer-links">
-      <a href="mailto:ERL67@pitt.edu">ERL67@pitt.edu</a>
+      <a href="https://github.com/erl67/museum-correspondence" target="_blank" rel="noopener noreferrer">Source code on GitHub</a>
+      <span>Contact: <a href="mailto:ERL67@pitt.edu">ERL67@pitt.edu</a></span>
       <a href="../../">Bird Projects Home</a>
-      <a href="https://digitalcollections.library.cmu.edu/cmu-collection/carnegie-museum-natural-history-diplodocus-collection">CMU Diplodocus collection</a>
-      <a href="https://digitalcollections.library.cmu.edu/cmu-collection/carnegie-museum-natural-history-earl-douglass">CMU Earl Douglass collection</a>
     </p>
     <p>This is an unofficial, independently created and maintained website. It is not owned, operated, sponsored, or endorsed by Carnegie Museums of Pittsburgh or Carnegie Museum of Natural History (CMNH). The content presented here is independently maintained and does not represent official museum communications or institutional positions.</p>
   </footer>

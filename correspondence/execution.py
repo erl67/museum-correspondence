@@ -18,6 +18,12 @@ class QuotaReached(RuntimeError):
     pass
 
 
+class InterruptedRequest(ValueError):
+    def __init__(self, letter_id, message):
+        super().__init__(message)
+        self.letter_id = letter_id
+
+
 class Quota:
     """Separate conservative allocation; never imports or resets the old app's state."""
     def __init__(self, config, clock=time.time, sleep=time.sleep):
@@ -59,12 +65,16 @@ class Quota:
             self.sleep(min(wait, 60))
 
 
-def error_policy(exc, current_time=None):
+def service_status(exc):
     code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
     try:
-        code = int(code)
+        return int(code)
     except (TypeError, ValueError):
-        code = None
+        return None
+
+
+def error_policy(exc, current_time=None):
+    code = service_status(exc)
     payload = getattr(exc, "response_json", None) or {}
     description = (json.dumps(payload, default=str) + str(exc)).lower()
     if code in {400, 401, 402, 403, 404} or isinstance(exc, (TypeError, ValueError)):
@@ -119,32 +129,42 @@ def checkpoint_result(store, letter, request, outcome, attempt_ids, run_id, save
     return result
 
 
+def uncheckpointed_attempts(events):
+    ended = {e["data"]["attempt_id"]: e["data"] for e in events if e["kind"] == "attempt_end"}
+    saved = {aid for e in events if e["kind"] == "result" for aid in e["data"]["attempt_ids"]}
+    pending = {}
+    for event in events:
+        attempt = event["data"]
+        if event["kind"] == "attempt_start" and attempt["attempt_id"] not in saved:
+            pending.setdefault(attempt["letter_id"], []).append((attempt, ended.get(attempt["attempt_id"])))
+    return pending
+
+
 def transcribe(store, letter, request, config, transport_factory, *, fresh=False,
-               retry_interrupted=False, run_id=None, sleep=time.sleep, quota=None):
+               retry_interrupted=False, run_id=None, sleep=time.sleep, quota=None,
+               defer_unavailable=False):
     run_id = run_id or identity("run_")
     events = store.events()
-    starts = [e["data"] for e in events if e["kind"] == "attempt_start"
-              and e["data"]["letter_id"] == letter["letter_id"]]
-    ended = {e["data"]["attempt_id"]: e["data"] for e in events if e["kind"] == "attempt_end"}
-    finished = {aid for r in store.results() for aid in r["attempt_ids"]}
-    pending = [s for s in starts if s["attempt_id"] not in finished]
+    lid = letter["letter_id"]
+    pending = uncheckpointed_attempts(events).get(lid, [])
+    recovered = None
     if pending:
-        latest = pending[-1]
-        end = ended.get(latest["attempt_id"])
+        latest, end = pending[-1]
         if end and end.get("response") and latest["fingerprint"] == request["fingerprint"]:
             response = read_json(store.root / end["response"])
             outcome = interpret(response, letter)
             recovered = checkpoint_result(store, letter, request, outcome,
-                                          [s["attempt_id"] for s in pending], latest["run_id"], end["ended_at"])
-            if not fresh and store.reusable(letter["letter_id"], request["fingerprint"]):
+                                          [start["attempt_id"] for start, _ in pending], latest["run_id"], end["ended_at"])
+            if not fresh and store.reusable(lid, request["fingerprint"]):
                 return recovered, True
         elif not retry_interrupted:
-            raise ValueError("Interrupted attempt has unknown outcome; inspect journal/raw files and "
-                             "use --retry-interrupted only if accepting another possible charge")
-    latest_result = next((r for r in reversed(store.results()) if r["letter_id"] == letter["letter_id"]), None)
+            raise InterruptedRequest(lid, "Interrupted attempt has unknown outcome; inspect journal/raw files and "
+                                     "use --retry-interrupted only if accepting another possible charge")
+    latest_result = recovered or next((e["data"] for e in reversed(events)
+                                       if e["kind"] == "result" and e["data"]["letter_id"] == lid), None)
     if latest_result and latest_result["execution"] == "interrupted" and not retry_interrupted:
-        raise ValueError("Interrupted request: inspect saved work, then explicitly use --retry-interrupted")
-    cached = None if fresh else store.reusable(letter["letter_id"], request["fingerprint"])
+        raise InterruptedRequest(lid, "Interrupted request: inspect saved work, then explicitly use --retry-interrupted")
+    cached = None if fresh else store.reusable(lid, request["fingerprint"])
     if cached:
         store.select(cached, run_id)
         return cached, True
@@ -175,7 +195,7 @@ def transcribe(store, letter, request, config, transport_factory, *, fresh=False
                          fingerprint=request["fingerprint"], request=request_ref, prompt=prompt,
                          prompt_sha256=digest(prompt.encode()), started_at=now(), run_id=run_id,
                          settings=config.public()))
-            response, failure, delay, kind, error_ref = None, None, 0, None, None
+            response, failure, delay, kind, error_ref, status = None, None, 0, None, None, None
             try:
                 response = transport.send(request, prompt)
             except (KeyboardInterrupt, SystemExit):
@@ -187,6 +207,7 @@ def transcribe(store, letter, request, config, transport_factory, *, fresh=False
             except Exception as exc:
                 failure = transport.clean_error(exc)
                 kind, delay = error_policy(exc)
+                status = service_status(exc)
                 body = getattr(exc, "response_json", None)
                 if body is not None:
                     cleaned = transport.clean_error(ValueError(json.dumps(body, ensure_ascii=False, default=str)))
@@ -223,7 +244,10 @@ def transcribe(store, letter, request, config, transport_factory, *, fresh=False
                                    errors=[failure, "Server wait exceeds configured maximum; resume later"])
                     break
                 if index == config.attempts - 1:
-                    outcome["stop_batch"] = True
+                    if defer_unavailable and status == 503:
+                        outcome.update(deferred_unavailable=True, retry_after=delay)
+                    else:
+                        outcome["stop_batch"] = True
                 delay = max(delay, min(60, 5 * 2 ** index))
             if index < config.attempts - 1:
                 while delay > 0:

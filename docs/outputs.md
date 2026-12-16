@@ -113,7 +113,18 @@ The independent catalogue uses the same stable letter URLs and includes the orig
 collection, item and page citations. Its manifest points to one compact browsing list per
 collection. Each document has a content-addressed JSON file for its ordered scans, reading,
 annotations, and connections. Full-text search fetches only the term-prefix shards it needs.
-The correspondence page links to this catalogue beside its existing search.
+Open either archive from Bird Projects or from the two expandable sections below the letter
+folders in the correspondence reader. The sections show letter and telegram counts and link
+to the correspondence or all records in each archive. Use the collection buttons in the
+archive catalogue to include either or both archives. Combine text search with surname-first
+sender and recipient lists, year, document type, and availability. Availability distinguishes
+scans only from scans with transcriptions. The year is the archive catalogue year.
+On CMU record pages, transcripts sit alongside scans in panels sized to their contents. Text
+that wraps to fit a narrow panel is indented, and the source line breaks stay visible. Separate
+notes appear as a list with clickable references above the compact letter details. Correspondence
+connections follow the details.
+The shared letter route reports CMU record views to GoatCounter under separate fixed Diplodocus
+and Douglass paths. Search terms, names, and individual record IDs stay out of those analytics hits.
 
 Use the saved CMU release workflow after reviewing a new round of these transcriptions. It merges
 the current batch into its own archive release and transfers the checked files through the
@@ -121,21 +132,32 @@ website project's correspondence publisher. The generic correspondence-only publ
 does not assemble the extra CMU citations, browsing page, or batch release list. The older
 reader catalogue remains small and continues to serve its original records.
 
+To publish interface changes to the existing CMU reader while transcription is in progress, run:
+
 ```powershell
-.\.venv\Scripts\python.exe -m correspondence --store local/full-collection --config local/config.json --local-exports-only match
-.\.venv\Scripts\python.exe -m correspondence --store local/full-collection --config local/config.json --local-exports-only export --output local/full-exports
-.\.venv\Scripts\python.exe local/cmu-diplodocus-douglass/publish_batch.py prepare --require-all-pages
-.\.venv\Scripts\python.exe local/cmu-diplodocus-douglass/publish_batch.py dry-run
-.\.venv\Scripts\python.exe local/cmu-diplodocus-douglass/publish_batch.py publish
-.\.venv\Scripts\python.exe local/cmu-diplodocus-douglass/verify_live.py --require-all-pages
+.\scripts\Publish-CmuBatch.ps1 -PublishLayout
+```
+
+This stages the seven HTML, CSS, and JavaScript files in a temporary directory and uploads the
+scripts and styles before the entry pages. It uses the saved website publisher login and works
+independently of the transcription export and batch release plan.
+
+Finish the transcription command before preparing a release. Run the first command to refresh the
+working exports and prepare the release locally. Review its summary and the exact transfer list at
+`local/cmu-diplodocus-douglass/batch-website-upload.json`. Run the second command when ready to publish.
+
+```powershell
+.\scripts\Publish-CmuBatch.ps1
+.\scripts\Publish-CmuBatch.ps1 -Publish
 ```
 
 Keep `local/cmu-diplodocus-douglass` with the store. It contains the archive item metadata and
-checksums, the publication scripts, and the verified public baselines. The `publish` command stops
-if another publication updates the live catalogue or archive manifest after staging. Reconcile
-the newer release before restaging. `verify_live.py` refreshes the baselines after a verified
-publication. The website receives the immutable JSON and JPEGs before the archive manifest that
-references them. A corrected transcription updates its own record and changed search shards.
+checksums and verified public baselines. If the working export or hosted archive changes after
+preparation, reconcile the newer release and prepare again. The website receives the changed JSON
+and any new scans before the manifest references them. Existing JPEGs are reused. A corrected
+transcription updates its record, the affected browse list, and the changed search shards.
+The first reader release checks the two homepage links and adds a standalone entry if both are absent.
+If the upload finished but verification was interrupted, run `.\scripts\Publish-CmuBatch.ps1 -Verify`.
 
 ## Publication errors and recovery
 

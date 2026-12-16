@@ -48,6 +48,20 @@ const CMUArchive = (() => {
       row.item_id, row.node, row.id, row.summary, row.evidence].join(' '));
   }
 
+  function documentGroup(genre) {
+    const type = plain(genre);
+    if (/correspondence|letters?|telegram/.test(type) && !/report/.test(type)) return 'letters';
+    if (/reports?|notes|lists|schedules/.test(type)) return 'reports';
+    if (/claims?|financial|bill of lading|receipts?|labor/.test(type)) return 'business';
+    if (/maps?|drawings?|photographs?|sketch/.test(type)) return 'visual';
+    if (/clippings?|publications?|press releases?/.test(type)) return 'print';
+    return 'other';
+  }
+
+  function pageLabel(count, hasText) {
+    return `${count} ${count === 1 ? 'page' : 'pages'}${hasText ? ' + transcript' : ''}`;
+  }
+
   async function postings(terms) {
     if (!terms.length) return new Map();
     const data = await manifest();
@@ -73,5 +87,5 @@ const CMUArchive = (() => {
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
-  return {records, searchTerms, searchable, postings, read, randomRecord};
+  return {records, searchTerms, searchable, documentGroup, pageLabel, postings, read, randomRecord};
 })();

@@ -121,9 +121,9 @@ notepad .env
 In Notepad, set `GEMINI_API_KEY=your_actual_key`, save, and close the file. Keep the key
 private. The transcription commands below explicitly load this file.
 
-The daily default is now 100 attempts, including retries. `local/config.json` is optional;
-when used, pass `--config "local/config.json"` before the command. The local file created for
-this collection contains `{"daily_limit": 100}`. Do not put that setting in `.env`.
+The built-in daily limit is 100 attempts. This collection uses `{"daily_limit": 450}` in
+`local/config.json`. Pass `--config "local/config.json"` before the transcription command to
+use this allocation. Keep operational settings in the configuration file.
 
 ## 4. Check both subfolders before transcribing
 
@@ -163,20 +163,20 @@ For a first check, copy one `ltr_...` ID from the inventory output and replace
 `LETTER_ID_FROM_INVENTORY` below with that entire ID:
 
 ```powershell
-.\.venv\Scripts\python.exe -m correspondence --store "local/full-collection" transcribe --letter "LETTER_ID_FROM_INVENTORY" --env-file .env --output "local/full-exports" --publish-text
+.\.venv\Scripts\python.exe -m correspondence --store "local/full-collection" --config "local/config.json" transcribe --letter "LETTER_ID_FROM_INVENTORY" --env-file .env --output "local/full-exports" --publish-text
 ```
 
 Read that letter's report and compare it with the scans. To process the unfinished letters
 from both subfolders, run:
 
 ```powershell
-.\.venv\Scripts\python.exe -m correspondence --store "local/full-collection" transcribe --pending --env-file .env --output "local/full-exports" --publish-text
+.\.venv\Scripts\python.exe -m correspondence --store "local/full-collection" --config "local/config.json" transcribe --pending --env-file .env --output "local/full-exports" --publish-text
 ```
 
 Results are saved as the batch proceeds. Keep PowerShell open until the command finishes
-or reports a pause/error. The default allocation allows 2 attempt starts per minute and
-100 attempts per day, including retries. Coordinate this allocation if another application
-uses the same Google project. A daily limit may require continuing on a later day.
+or reports a pause/error. The local configuration allows 2 attempt starts per minute and
+450 attempts per quota day, including retries. Coordinate this allocation if another application
+uses the same Google project. The quota day resets at midnight Pacific.
 
 `--pending` skips letters with a current complete saved reading, even after 48 hours.
 Use it to continue without re-requesting completed letters.
@@ -186,22 +186,32 @@ for a group of documents with similar layouts or terminology. The same guide app
 every selected document. Select that group by explicit IDs when it is smaller than all pending
 records. The complete prompt is saved with the request and contributes to its cache identity.
 
-For the CMU Diplodocus and Earl Douglass batch, run the scoped PowerShell command from this repository.
+For the CMU archives, run these from the correspondence repository in PowerShell.
 
 ```powershell
-.\scripts\Transcribe-CmuBatch.ps1 -PlanOnly -Scope Wyoming
-.\scripts\Transcribe-CmuBatch.ps1 -Limit 15
-.\scripts\Transcribe-CmuBatch.ps1 -PlanOnly -ArchiveItem 87450
+.\scripts\Transcribe-CmuBatch.ps1 -PlanOnly -Limit 60
+.\scripts\Transcribe-CmuBatch.ps1 -Limit 60
 ```
 
-The script uses the batch manifest and the latest working export to select explicit pending IDs.
-It gives priority to the Wyoming records and groups documents by reading guide. Run `-PlanOnly` to see
-the selected IDs, page counts and original image sizes without a service request. A rerun skips
-complete saved readings and uses the same quota file. `-ArchiveItem` selects specific CMU node numbers.
-The default queue passes over records flagged by `local/cmu-diplodocus-douglass/pending-preflight.tsv`.
-Selecting an item explicitly or supplying a configuration lets you plan those records separately.
-For a long document such as item 87450, use `-Config` with an independently checked request-size
-configuration, keeping the complete page set in scan order.
+The queue follows the CMU catalogue dates across both collections, oldest first. A month-only date
+sorts at the end of that month, a year-only date at the end of that year, and undated records last.
+The CMU item number breaks ties. Each document uses its own reading guide in that order.
+Run `-PlanOnly` to see the saved statuses and selection without a service request. The queue reads
+the saved journal each time and skips completed readings. Start a new run after the previous one
+finishes. `-Limit 60` selects up to 60 pending documents, while omitting `-Limit` selects the full queue.
+
+The CMU queue uses `local/config.json` and keeps the whole ordered page set. It fits oversized
+requests locally using smaller submitted copies if needed. A document that still receives a 503
+after retries remains pending while the queue moves on. Three consecutive documents with this
+outcome pause the queue. Provider wait instructions and quota limits still apply. For a request with
+an unknown outcome, inspect the saved attempt and use `-RetryInterruptedItem NODE` if you accept a
+possible repeat charge. The queue stays in catalogue order and the approval applies to that one item.
+Run the publication command after each round when its saved readings are ready for public display.
+[Incremental publication workflow](outputs.md#diplodocus-and-earl-douglass)
+
+Inspect the longest documents closely against the full-resolution scans when reviewing their saved
+text. `-ArchiveItem` selects particular CMU node numbers for a deliberate follow-up, and `-Config`
+can supply separately reviewed settings.
 
 Using the same `local/full-collection` store also retains grouping overrides, the four standard
 catalogue names and their aliases, and revision-bound reviews. Every inventory, transcription

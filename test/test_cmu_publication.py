@@ -4,10 +4,26 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from scripts.cmu_publication import build
+from scripts.cmu_publication import browse_details, build
+from scripts.cmu_reader import homepage_entry
 
 
 class ArchivePublicationTests(unittest.TestCase):
+    def test_browse_names_follow_the_catalogued_roles(self):
+        source = {'title': 'Correspondence, 1909 -- E. Douglass to W.J. Holland', 'genre': 'financial records'}
+        self.assertEqual(browse_details({}, source), dict(display_title='E. Douglass → W.J. Holland',
+                                                          sender='E. Douglass', recipient='W.J. Holland'))
+        source = {'title': 'Maps -- Road to the quarry', 'genre': 'map'}
+        self.assertEqual(browse_details({}, source), {'display_title': 'Road to the quarry'})
+
+    def test_homepage_entry_is_idempotent_and_preserves_other_projects(self):
+        original = '        <article aria-labelledby="letters-title">\nMuseum correspondence\n        </article>'
+        updated = homepage_entry(original)
+        self.assertIn('diplodocus-and-earl-douglass/?collection=diplodocus', updated)
+        self.assertIn('diplodocus-and-earl-douglass/?collection=douglass', updated)
+        self.assertTrue(updated.endswith(original))
+        self.assertEqual(homepage_entry(updated), updated)
+
     def test_record_updates_leave_other_records_and_browse_lists_addressable(self):
         def record(number, text):
             source = dict(url=f'https://digitalcollections.library.cmu.edu/node/{number}', date='',

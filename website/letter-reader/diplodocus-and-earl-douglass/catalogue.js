@@ -5,19 +5,10 @@ const collectionNames = { diplodocus: 'Diplodocus archive', douglass: 'Douglass 
 const collectionKeys = Object.keys(collectionNames);
 const selectKeys = ['sender', 'recipient', 'year', 'period', 'type', 'view'];
 const months = 'january february march april may june july august september october november december'.split(' ');
+const nameOrder = new Intl.Collator('en', {sensitivity: 'base', ignorePunctuation: true});
 
 function plainSearch(text) {
   return String(text ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase();
-}
-
-function documentGroup(genre) {
-  const type = plainSearch(genre);
-  if (/correspondence|letters?|telegram/.test(type) && !/report/.test(type)) return 'letters';
-  if (/reports?|notes|lists|schedules/.test(type)) return 'reports';
-  if (/claims?|financial|bill of lading|receipts?|labor/.test(type)) return 'business';
-  if (/maps?|drawings?|photographs?|sketch/.test(type)) return 'visual';
-  if (/clippings?|publications?|press releases?/.test(type)) return 'print';
-  return 'other';
 }
 
 function catalogueEntry(item) {
@@ -25,12 +16,30 @@ function catalogueEntry(item) {
   const writtenDate = plainSearch(item.date).match(/^(?:(\d{1,2})\s+)?([a-z]+)\s+\d{4}$/);
   const monthIndex = months.indexOf(writtenDate?.[2]);
   const sortDate = `${year || '9999'}-${String(monthIndex < 0 ? 13 : monthIndex + 1).padStart(2, '0')}-${(writtenDate?.[1] || '32').padStart(2, '0')}`;
-  return { item, collection: item.collection, year, month: months[monthIndex], sortDate, type: documentGroup(item.genre),
+  return { item, collection: item.collection, year, month: months[monthIndex], sortDate, type: CMUArchive.documentGroup(item.genre),
     sender: personKey(item.sender), recipient: personKey(item.recipient),
     search: CMUArchive.searchable(item) };
 }
 
-function personKey(name) { return plainSearch(name).replace(/[^\p{L}\p{N}]/gu, ''); }
+function personKey(name) {
+  const key = plainSearch(name).replace(/[^\p{L}\p{N}]/gu, '');
+  return key === 'edouglass' ? 'earldouglass' : key;
+}
+
+function personLabel(name) {
+  const label = name.trim().replace(/^\(([^()]+)\)$/, '$1');
+  const heading = label.split(/\s*[,()]/, 1)[0];
+  // The archive uses the same sender and recipient fields for people and institutions.
+  const organization = /&|\bc\/o\b|\b(?:ambassador|bank|co|commission|company|department|director|excellency|herald|institute|institution|insurance|line|lloyds|museum|office|of|railroad|railway|receiver|rr|times|trust|university)\b/i;
+  if (organization.test(heading)) return name;
+  const subject = heading.split(/\s+and\s+/i, 1)[0];
+  const parts = subject.split(/\s+/);
+  if (parts.length < 2) return name;
+  let surname = parts.length - 1;
+  while (surname > 1 && /^(?:d['’]|de|del|la|van|von)$/i.test(parts[surname - 1])) surname--;
+  const givenNames = parts.slice(0, surname).join(' ');
+  return `${parts.slice(surname).join(' ')}, ${givenNames}${label.slice(subject.length)}`;
+}
 
 function matches(entry, filters, terms, postingLists) {
   if (!filters.collection.includes(entry.collection)) return false;
@@ -39,8 +48,8 @@ function matches(entry, filters, terms, postingLists) {
   }
   if (filters.year !== 'all' && (entry.year || 'undated') !== filters.year) return false;
   if (filters.type !== 'all' && entry.type !== filters.type) return false;
-  if (filters.view === 'scans' && !entry.item.scans) return false;
-  if (filters.view === 'text' && !entry.item.has_text) return false;
+  if (filters.view === 'scans' && (!entry.item.scans || entry.item.has_text)) return false;
+  if (filters.view === 'text' && (!entry.item.scans || !entry.item.has_text)) return false;
   const year = Number(entry.year);
   if (filters.period === 'wyoming' && !(year === 1899 || year === 1900)) return false;
   if (filters.period === 'before' && !(year < 1899)) return false;
@@ -106,19 +115,18 @@ function render(found, filters, currentPage) {
     }
     if (!list) list = make('ul', '', results, 'archive-list');
     const row = make('li', '', list);
-    const title = make('a', entry.item.display_title || entry.item.title, row, 'archive-title');
-    title.href = new URL('/letter/' + encodeURIComponent(entry.item.id), location.origin);
+    const link = make('a', '', row, 'archive-row');
+    link.href = new URL('/letter/' + encodeURIComponent(entry.item.id), location.origin);
+    make('span', entry.item.display_title || entry.item.title, link, 'archive-title');
     const description = [entry.item.date, collectionNames[entry.collection], entry.item.genre];
-    const metadata = make('p', '', row, 'archive-meta');
-    for (const value of description.filter(Boolean)) make('span', value, metadata);
-    const access = make('div', '', row, 'archive-access');
+    const metadata = make('span', '', link, 'archive-meta');
+    description.filter(Boolean).forEach((value, i) => {
+      const part = make('span', '', metadata);
+      if (i) make('span', ' · ', part, 'archive-meta-separator');
+      part.append(value);
+    });
     const scans = entry.item.scans;
-    if (scans) make('span', `${scans} ${scans === 1 ? 'scan' : 'scans'}${entry.item.has_text ? ' and transcription' : ''}`, access);
-    if (/^https:\/\/digitalcollections\.library\.cmu\.edu\/node\/\d+$/.test(entry.item.source_url)) {
-      const cite = make('a', 'CMU source', access);
-      cite.href = entry.item.source_url;
-      cite.setAttribute('aria-label', 'CMU source for ' + entry.item.title);
-    }
+    if (scans) make('span', CMUArchive.pageLabel(scans, entry.item.has_text), link, 'archive-access');
   }
   if (totalPages <= 1) return;
   pager.hidden = false;
@@ -139,12 +147,20 @@ async function start() {
   }
   const params = new URLSearchParams(location.search);
   const requestedCollections = params.getAll('collection');
+  const collectionButtons = [...form.querySelectorAll('button[data-collection]')];
+  const selectCollections = keys => {
+    for (const button of collectionButtons) {
+      button.setAttribute('aria-pressed', String(keys.includes(button.dataset.collection)));
+    }
+  };
   if (requestedCollections.some(value => collectionKeys.includes(value)) || requestedCollections.includes('none')) {
-    for (const field of form.querySelectorAll('[name="collection"]')) field.checked = requestedCollections.includes(field.value);
+    selectCollections(requestedCollections);
   }
   for (const role of ['sender', 'recipient']) {
     const choices = new Map(entries.filter(entry => entry[role]).map(entry => [entry[role], entry.item[role]]));
-    for (const [key, label] of [...choices].sort((a, b) => a[1].localeCompare(b[1]))) {
+    if (choices.has('earldouglass')) choices.set('earldouglass', 'Earl Douglass');
+    const labels = Array.from(choices, ([key, name]) => [key, personLabel(name)]);
+    for (const [key, label] of labels.sort((a, b) => nameOrder.compare(a[1], b[1]))) {
       make('option', label, form.elements.namedItem(role)).value = key;
     }
   }
@@ -154,13 +170,17 @@ async function start() {
   for (const key of selectKeys) {
     const control = form.elements.namedItem(key);
     const values = Array.from(control.options, option => option.value);
-    if (values.includes(params.get(key))) control.value = params.get(key);
+    const requested = params.get(key);
+    const value = key === 'sender' || key === 'recipient' ? personKey(requested) : requested;
+    if (values.includes(value)) control.value = value;
   }
   form.elements.namedItem('q').value = (params.get('q') || '').slice(0, 200);
   form.hidden = false;
   const filters = () => {
-    const data = new FormData(form);
-    return {...Object.fromEntries(data), collection: data.getAll('collection'), q: String(data.get('q')).trim()};
+    const data = Object.fromEntries(new FormData(form));
+    const collection = collectionButtons.filter(button => button.getAttribute('aria-pressed') === 'true')
+      .map(button => button.dataset.collection);
+    return {...data, collection, q: data.q.trim()};
   };
   let searchVersion = 0;
   const show = async (selected, page) => {
@@ -187,8 +207,15 @@ async function start() {
   };
   form.addEventListener('submit', go);
   form.addEventListener('change', event => { if (event.target.name !== 'q') go(event); });
+  for (const button of collectionButtons) {
+    button.addEventListener('click', event => {
+      button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
+      go(event);
+    });
+  }
   document.getElementById('clear-filters').addEventListener('click', event => {
     form.reset();
+    selectCollections(collectionKeys);
     go(event);
     form.elements.namedItem('q').focus();
   });

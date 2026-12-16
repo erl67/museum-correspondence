@@ -3,12 +3,13 @@ import argparse
 import json
 from pathlib import Path
 import sys
+import time
 from . import __version__
 from .config import load_config
 from .discovery import discover
 from .execution import transcribe
 from .exports import export_all
-from .images import prepare_request
+from .images import fit_request, prepare_request
 from .profiles import load_profile, register_profile
 from .prompt import known_correspondents
 from .provider import Gemini, api_key
@@ -44,6 +45,8 @@ def parser():
     scope.add_argument("--all", action="store_true")
     scope.add_argument("--pending", action="store_true", help="Only letters without a current complete result, regardless of cache age")
     scope.add_argument("--letter", action="append", help="Stable letter ID; repeat for multiple letters")
+    scope.add_argument("--pending-letter", action="append", help="Process these IDs in argument order, skipping complete readings")
+    sub.add_argument("--fit-request", action="store_true", help="Fit oversized whole documents locally, preserving all ordered pages")
     sub.add_argument("--fresh", action="store_true", help="Bypass completed cache; retain all history")
     sub.add_argument("--retry-interrupted", action="store_true", help="Accept possible repeat charges after unknown outcome")
     sub.add_argument("--env-file", help="Explicit credential file; otherwise environment only")
@@ -97,7 +100,7 @@ def refresh_exports(store, inventory, args):
     return count
 
 
-def run(args):
+def run(args, *, reading_guides=None, defer_unavailable=False, retry_interrupted_ids=()):
     config = load_config(args.config)
     store = Store(args.store)
     guide_path = getattr(args, "reading_guide", None)
@@ -178,31 +181,50 @@ def run(args):
         elif args.command == "transcribe":
             safe_destinations(inventory, args.output)
             complete = {r["letter_id"] for r in current_records(store, inventory) if r["execution"] == "complete"}
-            selected = [l for l in inventory["letters"] if l["active"]
-                        and (args.all or (args.pending and l["letter_id"] not in complete)
-                             or (args.letter and l["letter_id"] in args.letter))]
-            if args.letter and set(args.letter) != {l["letter_id"] for l in selected}:
+            active = {letter["letter_id"]: letter for letter in inventory["letters"] if letter["active"]}
+            explicit = args.pending_letter or args.letter or []
+            if set(explicit) - active.keys():
                 raise ValueError("Unknown or retired selected letter ID")
+            if args.pending_letter:
+                selected = [active[lid] for lid in dict.fromkeys(args.pending_letter) if lid not in complete]
+            else:
+                selected = [letter for lid, letter in active.items()
+                            if args.all or (args.pending and lid not in complete) or lid in explicit]
             profile = load_profile(args.profile)  # One frozen copy for the whole batch.
             correspondents = known_correspondents(people(store))
             register_profile(store, profile)
             run_id, failures, reused = identity("run_"), 0, 0
+            completed = deferred = reached = 0
+            guides = reading_guides or {}
+            consecutive_unavailable = 0
             store.append("run_start", dict(run_id=run_id, letter_ids=[l["letter_id"] for l in selected],
                                           fresh=args.fresh, settings=config.public()))
             try:
-                for letter in selected:
+                for index, letter in enumerate(selected):
+                    reached += 1
                     print(f"Processing {letter['letter_id']}: {len(letter['image_ids'])} page(s); {config.model}")
                     try:
-                        request = prepare_request(inventory, letter, config, profile, correspondents=correspondents,
-                                                  reading_guide=reading_guide)
+                        context = dict(correspondents=correspondents,
+                                       reading_guide=guides.get(letter['letter_id'], reading_guide))
+                        if args.fit_request:
+                            request_config, request = fit_request(inventory, letter, config, profile, **context)
+                            if request_config != config:
+                                size = (f"at up to {request_config.max_edge:,} pixels on the longest edge"
+                                        if request_config.max_edge else "at full resolution")
+                                print(f"Fitted all {len(letter['image_ids'])} pages {size}.")
+                        else:
+                            request_config = config
+                            request = prepare_request(inventory, letter, config, profile, **context)
                     except (ValueError, OSError) as exc:
                         failures += 1
                         print(f"BLOCKED {letter['letter_id']}: {exc}")
                         continue
-                    result, cached = transcribe(store, letter, request, config,
-                        lambda: Gemini(config, api_key(args.env_file)), fresh=args.fresh,
-                        retry_interrupted=args.retry_interrupted, run_id=run_id)
+                    result, cached = transcribe(store, letter, request, request_config,
+                        lambda: Gemini(request_config, api_key(args.env_file)), fresh=args.fresh,
+                        retry_interrupted=args.retry_interrupted or letter['letter_id'] in retry_interrupted_ids,
+                        run_id=run_id, defer_unavailable=defer_unavailable)
                     reused += int(cached)
+                    completed += int(result["execution"] == "complete")
                     failures += int(result["execution"] != "complete")
                     print(f"{letter['letter_id']}: {result['execution']}" + (" (reused; zero new requests)" if cached else ""))
                     if result["execution"] != "complete":
@@ -213,6 +235,19 @@ def run(args):
                     if result.get("stop_batch"):
                         print("Batch stopped; remaining letters were not attempted. Saved results and error details are retained.")
                         break
+                    if result.get("deferred_unavailable"):
+                        deferred += 1
+                        consecutive_unavailable += 1
+                        print("This document remains pending after Gemini's 503 responses.")
+                        if consecutive_unavailable >= 3:
+                            print("Gemini remained unavailable for three consecutive documents. The queue is paused.")
+                            break
+                        wait = result.get("retry_after", 0) if index + 1 < len(selected) else 0
+                        while wait > 0:
+                            time.sleep(min(wait, 60))
+                            wait -= min(wait, 60)
+                    elif not cached:
+                        consecutive_unavailable = 0
                 # Also refresh status reports when every selected letter was blocked/skipped.
                 refresh_exports(store, inventory, args)
             finally:
@@ -221,6 +256,7 @@ def run(args):
                 calls = [e["data"] for e in store.events()
                          if e["kind"] == "attempt_end" and e["data"]["attempt_id"] in starts]
                 summary = dict(run_id=run_id, new_attempts=len(starts), reused_results=reused,
+                               completed=completed, deferred_unavailable=deferred, not_reached=len(selected) - reached,
                                known_outcomes=len(calls), usage=aggregate(
                                    calls + [{"usage": read_usage(None)}] * (len(starts) - len(calls))),
                                failures=failures, costs=[c["cost"] for c in calls])

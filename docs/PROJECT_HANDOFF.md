@@ -42,9 +42,16 @@ For material awaiting publication review, run `inventory`, `transcribe`, and `ex
 the global `--local-exports-only` flag. This keeps working outputs local for that command
 and leaves the previous Drive copies intact. Build the website input from eligible records.
 
-The CMU Diplodocus and Earl Douglass collections have a dedicated page linked from the reader.
-Keep their source manifest alongside the store and use the [batch mirror workflow](outputs.md#diplodocus-and-earl-douglass)
-when publishing later CMU readings. That workflow preserves source citations and scans awaiting text.
+The Bird Projects homepage and the expandable archive sections below the main reader's letter
+folders link to the standalone CMU archive catalogue. Its individual records use the shared
+`/letter/<id>` route. Keep the source manifest alongside the store and prepare each
+transcription release with `scripts/Publish-CmuBatch.ps1`. Publication is a separate operator action.
+The [incremental mirror workflow](outputs.md#diplodocus-and-earl-douglass) reuses the published scans
+and includes the changed record and search files. `scripts/Publish-CmuBatch.ps1 -PublishLayout`
+publishes the reader interface separately while transcription is in progress.
+The CMU transcription queue reads the journal and orders unfinished items across both collections
+by catalogue date. An isolated 503 after retries leaves its document pending. A sustained outage or
+quota stop pauses the queue with the saved progress available for the next run.
 
 The older viewer deployment notes below record the previous arrangement.
 

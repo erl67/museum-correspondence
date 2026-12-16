@@ -12,7 +12,9 @@ remain separate.
 
 The Python command line processes the working collection on Google Drive. The public website
 serves mirrored copies of the scans and transcription outputs. The former Google Apps Script
-viewer is retained as a reference. The current `test/inputs` contains 25 tracked JPEGs
+viewer is retained as a reference. The correspondence reader links to the Diplodocus and
+Earl Douglass archives below its letter folders. See [the archive reader](docs/outputs.md#diplodocus-and-earl-douglass).
+The current `test/inputs` contains 25 tracked JPEGs
 in two correspondent folders, forming eight provisional letters with 2, 4, 2, 4, 2, 7, 3,
 and 1 ordered pages. The original six scans remain byte-identical after their external move
 into `Shufeldt, Percy` and relabelling from A–D to numeric page suffixes. These are source
@@ -126,6 +128,8 @@ Use `transcribe --pending` to process only letters without a current complete re
 regardless of cache age. This is the usual continuation command after exporting saved work.
 For a specific document layout or vocabulary, `--reading-guide PATH` adds instructions
 to the selected requests. See the [Drive transcription guide](docs/drive-transcription.md#5-transcribe).
+The [CMU batch workflow](docs/outputs.md#diplodocus-and-earl-douglass) covers manual PowerShell
+transcription batches and incremental publication of their readings.
 Failed readings print their saved error details in the terminal. If the batch stops, an
 explicit message says that remaining letters were not attempted. A 503 high-demand response
 can exhaust the bounded retries; retry `--pending` later without inventorying again.
@@ -249,6 +253,7 @@ and generated working copies. The public website reads files mirrored to its own
 Google Drive and the Google Apps Script viewer are no longer used to serve the public collection.
 After updating the working collection, refresh the mirror through the website project. See the
 [output and mirror workflow](docs/outputs.md#how-the-website-receives-new-readings).
+For changes limited to the CMU reader interface, use `.\scripts\Publish-CmuBatch.ps1 -PublishLayout`.
 
 Register reusable display aliases and confirm abbreviated catalogue dates through the
 [local review workflow](docs/review.md#standard-catalogue-names). These are separate from

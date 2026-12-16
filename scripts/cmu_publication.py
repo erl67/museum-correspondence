@@ -35,7 +35,8 @@ def browse_details(letter, source):
     title_parts = re.split(r'\s+--\s+', source['title'], maxsplit=1)
     short_title = title_parts[-1].replace(' -- ', ' · ')
     people = re.split(r'\s+to\s+', short_title, maxsplit=1, flags=re.I)
-    correspondence = re.search(r'correspondence|telegram|letter|annual report', source['genre'], re.I)
+    correspondence = (source['title'].lower().startswith('correspondence') or
+                      re.search(r'correspondence|telegram|letter|annual report', source['genre'], re.I))
     if len(people) == 2 and correspondence:
         sender, recipient = (name.strip() for name in people)
         return dict(display_title=f'{sender} → {recipient}', sender=sender, recipient=recipient)
