@@ -56,11 +56,14 @@ publishes the reader interface separately while transcription is in progress.
 Use `scripts/Publish-CmuBatch.ps1 -PrepareSnapshot` to stage completed readings during transcription.
 The snapshot uses the last fully written viewer export and keeps its publication verification separate
 from the active journal and working exports.
+Both snapshot and regular releases standardize language labels across the browse filter and record
+pages using `scripts/cmu_publication.py`. The working store retains the recorded metadata and evidence.
 The CMU transcription queue reads the journal and orders unfinished items across both collections
 by catalogue date. An isolated 503 after retries leaves its document pending. A sustained outage or
 quota stop pauses the queue with the saved progress available for the next run.
 The December 15 audit found two responses truncated at the inherited 16,384-token cap.
-The active local configuration uses 32,768 output tokens. Prompt `correspondence-1.2`
+The active local configuration uses the full 65,536-token output cap with high thinking.
+Prompt `correspondence-1.2`
 clarifies date precision, required entity fields and verbatim evidence. The pending queue
 keeps the raw responses and retries unfinished items in its existing order.
 
@@ -129,24 +132,6 @@ completed-reading fallback. The managed Drive publication workflow refreshes the
 inventory, transcription and export. An export-only run can populate `processed_at` from prior
 attempts without calling the service. A new Apps Script deployment of Code.gs and Viewer.html
 is needed for the new ordering rule. Further JSON updates sync automatically.
-
-### Explicit alternate model — 2026-11-17
-
-At the user's request after repeated 503 responses, an opt-in Gemini 3.8 Flash configuration
-is prepared in ignored `local/config-gemini-3.8-flash.json`, with a tracked template in
-`docs/config-gemini-3.8-flash.example.json`. It uses the existing global `--config` option,
-high thinking, one attempt per letter, 20 attempts/day and 2 starts/minute. It retains the
-existing quota file and its separate model counters. No quota reset, automatic fallback or
-default-model change was made. The 20-attempt allocation is user-specified; account limits
-were not inspected. Complete readings remain excluded by `--pending` across model changes.
-
-Official model/migration documentation confirms `gemini-3.8-flash`, image inputs and high
-thinking, and calls for removing sampling parameters. For this exact model, generation
-omits temperature; request provenance/fingerprints capture that effective payload. Non-default
-temperature and minimal thinking are rejected locally. Normal 3.5 Flash-Lite behavior stays
-unchanged. Mocked SDK tests check the actual 3.8 request and disabled SDK retries; quota tests
-exercise the twentieth attempt, refused twenty-first and preservation of the Lite counter.
-No live request, source change, export/publication, deployment, commit or push was performed.
 
 ### New batches and newest-folder browsing — 2026-11-17
 

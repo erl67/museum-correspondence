@@ -47,7 +47,7 @@
 .archive-meta, .archive-access { display: grid; line-height: 1.45; }
 .archive-summary {
   grid-area: summary; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
-  font-weight: 500; line-height: 1.45; max-height: 4.35em; overflow: hidden; overflow-wrap: anywhere;
+  font-weight: 600; line-height: 1.45; max-height: 4.35em; overflow: hidden; overflow-wrap: anywhere;
 }
 .archive-access { grid-area: access; text-align: right; }
 .archive-access:has(> .archive-collection:nth-child(2)) { align-self: stretch; align-content: space-evenly; row-gap: 4px; }

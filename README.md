@@ -163,8 +163,8 @@ in the [Drive guide](docs/drive-transcription.md), including `--store "local/ful
 and `--output "local/full-exports"` on each transcription/export command. The output path
 from `inventory` is not remembered by later commands.
 
-Defaults are `gemini-3.5-flash-lite`, temperature `1.0`, high thinking. There is no automatic
-provider/model substitution. The local allocation is 2 starts/minute
+Transcription uses `gemini-3.5-flash-lite` with temperature `1.0` and high thinking.
+The local allocation is 2 starts/minute
 and 100 attempts/day, including retries. **It is not an additional provider allowance.**
 The egg-slip application may share the same Google project quota; coordinate allocations.
 See [configuration](docs/configuration.md) before using the full collection.
@@ -181,10 +181,6 @@ to the selected requests. See the [Drive transcription guide](docs/drive-transcr
 Failed readings print their saved error details in the terminal. If the batch stops, an
 explicit message says that remaining letters were not attempted. A 503 high-demand response
 can exhaust the bounded retries; retry `--pending` later without inventorying again.
-
-To explicitly try Gemini 3.8 Flash, use the [alternate-model configuration](docs/configuration.md#opt-in-gemini-38-flash).
-Its example uses one attempt per letter and a 20-attempt daily allocation. The normal model
-remains `gemini-3.5-flash-lite`; models never switch automatically.
 
 ## Handwriting recognition for individual writers
 
@@ -301,6 +297,8 @@ and generated working copies. The public website reads files mirrored to its own
 Google Drive and the Google Apps Script viewer are no longer used to serve the public collection.
 After updating the working collection, refresh the mirror through the website project. See the
 [output and mirror workflow](docs/outputs.md#how-the-website-receives-new-readings).
+The CMU archive release turns recognized language names and codes into standard English labels
+for its filter and letter details.
 
 Register reusable display aliases and confirm abbreviated catalogue dates through the
 [local review workflow](docs/review.md#standard-catalogue-names). These are separate from

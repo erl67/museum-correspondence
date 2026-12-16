@@ -35,9 +35,8 @@ invalid folder selection, underscore date separators, saved-result timestamps, n
 ordering, legacy/tied timestamps, public/restricted search, expansion, divider and navigation.
 The failure-output follow-up exercises three synthetic 503 responses through the CLI,
 checking the displayed saved error, batch-stop notice, durable result and attempt counts.
-Gemini 3.8 opt-in checks cover config selection through the CLI, skipped complete readings,
-effective generation provenance, actual mocked SDK payloads without temperature or hidden
-retries, and the persistent 20-attempt cap without resetting the Flash-Lite counter.
+Configuration checks cover CLI settings, skipped complete readings, recorded generation
+settings, mocked SDK requests, disabled SDK retries, and persistent quota counters.
 An initial viewer assertion compared a navigation row with an ID; it was corrected to inspect
 the row's ID. Final suites pass. No live transcription or Drive requests occur in these tests.
 

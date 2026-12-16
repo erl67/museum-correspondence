@@ -42,7 +42,7 @@ Set-Location "C:\Users\x5769\Documents\GitHub\museum-correspondence"
 Check the ordered pages before inventorying. The dry run makes no requests or store changes.
 Inventory refreshes local reports and, because publication is already enabled for this store,
 the managed Drive text and viewer files too. Earlier letters remain in the combined catalogue.
-Use the existing `.env` file for the next step; do not replace it with the example.
+Use your local `.env` file for the next step.
 
 ```powershell
 .\.venv\Scripts\python.exe -m correspondence --store "local/full-collection" transcribe --pending --env-file .env --output "local/full-exports" --publish-text
@@ -63,17 +63,6 @@ If the service returns 503/high demand for every retry, the batch stops and save
 The terminal now prints the actual saved error and the batch-stop message. Resume later with
 the same `transcribe --pending` command. Check the saved status in the working reports before
 refreshing the public mirror.
-
-For an explicit Gemini 3.8 Flash attempt after repeated service failures, use the
-[alternate-model configuration](configuration.md#opt-in-gemini-38-flash). The prepared local
-configuration caps attempts at 20 per day and allows one attempt per letter per invocation:
-
-```powershell
-.\.venv\Scripts\python.exe -m correspondence --store "local/full-collection" --config "local/config-gemini-3.8-flash.json" transcribe --pending --env-file .env --output "local/full-exports" --publish-text
-```
-
-Keep that `--config` option when continuing the 3.8 run. Omitting it returns to the usual
-3.5 Flash-Lite default. Completed letters remain skipped in either case.
 
 ## 1. Open PowerShell in the project folder
 

@@ -21,8 +21,9 @@ The plan lists up to 20 pending items without contacting Gemini. The queue sorts
 collections by catalogue date, oldest first. A month-only or year-only entry sorts at the end of
 its stated period. Undated items come last, and the CMU catalogue number breaks ties. Each run
 consults the journal and skips items with a current complete result. The active local
-configuration uses a 32,768-token output cap and 450 attempts per Pacific quota day,
-including retries. A response ending in `MAX_TOKENS` stays pending with its partial text.
+configuration uses the model's full 65,536-token output cap, high thinking, and 450
+attempts per Pacific quota day, including retries. A response ending in `MAX_TOKENS`
+stays pending with its partial text.
 
 ```powershell
 .\scripts\Transcribe-CmuBatch.ps1 -Limit 20
@@ -145,6 +146,8 @@ inspect the saved attempt before choosing `-RetryInterruptedItem <number>`. [Bat
 
 The [archive reader](https://ericlaslo.com/birds/letter-reader/diplodocus-and-earl-douglass/) displays
 the saved readings and original scans after a separate [website release](../outputs.md#diplodocus-and-earl-douglass).
+Release preparation standardizes recognized language names and codes for the filter and record
+pages. It preserves language evidence, certainty and the original readings in the working store.
 The repository carries the batch code, shared prompt, six guides, and reader source. Keep
 working inventories, credentials, quota files, request history, and generated exports in ignored
 local paths.

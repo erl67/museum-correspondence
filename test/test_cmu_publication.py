@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from scripts.cmu_publication import browse_details, build, verify_staged_export
+from scripts.cmu_publication import browse_details, build, recorded_languages, verify_staged_export
 from scripts.cmu_reader import homepage_entry
 
 
@@ -41,6 +41,20 @@ class ArchivePublicationTests(unittest.TestCase):
         self.assertTrue(updated.endswith(original))
         self.assertEqual(homepage_entry(updated), updated)
 
+    def test_language_aliases_and_multilingual_metadata(self):
+        for value, normalized, expected in [
+            ('Français / fr-CA / fre / French', 'fr', ['French']),
+            ('deutsch, DEU, German', 'de', ['German']),
+            ('it and Italiano', 'Italian', ['Italian']),
+            ('English / fr / Français / it / und', 'en', ['English', 'French', 'Italian']),
+            (None, 'espAÑol; spa', ['Spanish']),
+            ('undetermined', None, []),
+            ('Welsh', None, ['Welsh']),
+        ]:
+            with self.subTest(value=value, normalized=normalized):
+                field = dict(value=value, normalized=normalized)
+                self.assertEqual(recorded_languages({'metadata': {'language': field}}), expected)
+
     def test_record_updates_leave_other_records_and_browse_lists_addressable(self):
         def record(number, text):
             source = dict(url=f'https://digitalcollections.library.cmu.edu/node/{number}', date='',
@@ -50,7 +64,8 @@ class ArchivePublicationTests(unittest.TestCase):
                         scans=[{}], pages=[dict(text=text, annotations=[])])
 
         first = record(86601, 'Cañon shipment')
-        first['metadata'] = {'language': {'value': 'Spanish and English / en', 'normalized': 'es'}}
+        original_language = dict(value='Español and English / en', normalized='es', certainty='inferred', evidence=[])
+        first['metadata'] = {'language': original_language}
         second = record(86602, 'Railroad receipt')
         with TemporaryDirectory() as directory:
             root = Path(directory)
@@ -59,6 +74,11 @@ class ArchivePublicationTests(unittest.TestCase):
             self.assertEqual(original['pages'], 2)
             self.assertEqual(rows[0]['languages'], ['Spanish', 'English'])
             self.assertEqual(rows[1]['languages'], [])
+            record = json.loads((root / rows[0]['file']).read_bytes())['letter']
+            self.assertEqual(record['metadata']['language'], dict(original_language, value='Spanish, English',
+                                                                 normalized='Spanish, English'))
+            self.assertEqual(first['metadata']['language'], dict(value='Español and English / en', normalized='es',
+                                                                certainty='inferred', evidence=[]))
             self.assertNotIn('sp', original['terms'])
             self.assertEqual(json.loads((root / original['terms']['ca']).read_bytes()), {'canon': [86601]})
             self.assertEqual(len(first_files), 7)

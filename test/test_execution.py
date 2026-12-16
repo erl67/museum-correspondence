@@ -212,8 +212,8 @@ class ExecutionTests(Workspace):
         self.assertEqual(counters['gemini/' + self.config.model], lite_before)
 
     def test_flash_38_config_cli_selects_model_without_repeating_complete_letters(self):
-        example = Path(__file__).resolve().parents[1] / 'docs/config-gemini-3.8-flash.example.json'
-        config = replace(load_config(example), quota_file=self.config.quota_file)
+        fixture = Path(__file__).with_name('fixtures') / 'gemini-3.8-flash-config.json'
+        config = replace(load_config(fixture), quota_file=self.config.quota_file)
         self.assertEqual((config.model, config.daily_limit, config.attempts), ('gemini-3.8-flash', 20, 1))
         path = self.root / 'flash.json'
         atomic_json(path, config.public())

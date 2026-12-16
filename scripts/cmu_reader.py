@@ -302,6 +302,11 @@ def reader_index(text):
                         f'{shortcuts}\n      </nav>')
     text = replace_once(text, '<a href="./">Museum correspondence transcriptions',
                         '<a id="reader-home" href="./">Museum correspondence transcriptions')
+    text = replace_once(text, '    </h1>\n  </header>',
+                        '    </h1>\n'
+                        f'    <a href="./{DIRECTORY}/" data-analytics="navigation-correspondence">'
+                        'Diplodocus and Earl Douglas Correspondence Archive</a>\n'
+                        '  </header>')
     text = replace_once(text, '<script src="../assets/analytics.js?v=3" defer>',
                         f'<script src="./{DIRECTORY}/analytics.js?v=1" defer>')
     text = replace_once(text, '<script src="./reader.js?v=3" defer>',
@@ -309,7 +314,7 @@ def reader_index(text):
                         '  <script src="./reader.js?v=13" defer>')
     return replace_once(text, '<link rel="stylesheet" href="../assets/birds.css">',
                         '<link rel="stylesheet" href="../assets/birds.css">\n'
-                        f'  <link rel="stylesheet" href="./{DIRECTORY}/catalogue.css?v=16">')
+                        f'  <link rel="stylesheet" href="./{DIRECTORY}/catalogue.css?v=17">')
 
 
 def reader_analytics(text):

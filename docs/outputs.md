@@ -119,8 +119,10 @@ folders in the correspondence reader. The sections show letter and telegram coun
 to the correspondence or all records in each archive. In the archive catalogue, use **×** to
 hide an archive and click its name to show it again. Combine text search with surname-first
 sender and recipient lists, year, document type, and language. The Language list uses saved
-transcription metadata. Multilingual records match each recorded language, and **Any language**
-also includes records with no language recorded. Existing availability links still work.
+transcription metadata. Preparing an archive release consolidates recognized language codes,
+names and spellings into standard English labels in the filter and on individual record pages.
+Multilingual records match each recorded language, and **Any language** also includes records
+with no language recorded. Existing availability links still work.
 The year is the archive catalogue year.
 Rows with saved summaries show a preview of up to three lines and open the record when clicked.
 When both archives are selected, each row shows its archive name beneath the page count.
