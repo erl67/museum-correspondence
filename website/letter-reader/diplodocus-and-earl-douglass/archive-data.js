@@ -22,10 +22,18 @@ const CMUArchive = (() => {
 
   async function manifest() {
     const data = await json('manifest.json', true);
-    if (data.version !== 1 || !data.indexes.diplodocus || !data.indexes.douglass) {
+    if (data.version !== 1 || !data.indexes || !Object.keys(data.indexes).length) {
       throw new Error('Invalid archive manifest');
     }
     return data;
+  }
+
+  async function collections() {
+    const data = await manifest();
+    const labels = data.collections || {diplodocus: 'Diplodocus', douglass: 'Earl Douglass'};
+    const keys = [...Object.keys(labels), ...Object.keys(data.indexes).filter(key => !Object.hasOwn(labels, key))]
+      .filter(key => Object.hasOwn(data.indexes, key));
+    return Object.fromEntries(keys.map(key => [key, Object.hasOwn(labels, key) ? labels[key] : key]));
   }
 
   async function records() {
@@ -87,5 +95,20 @@ const CMUArchive = (() => {
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
-  return {records, searchTerms, searchable, documentGroup, pageLabel, postings, read, randomRecord};
+  return {collections, records, searchTerms, searchable, documentGroup, pageLabel, postings, read, randomRecord};
 })();
+
+// Shared /letter/ bookmarks first reach the older folder reader. Only route IDs
+// present in the published archive. Other readers and folder shortcuts stay put.
+if (typeof window !== 'undefined' && document.getElementById('reader-home')) {
+  const destination = new URL('./', document.currentScript.src);
+  const id = new URLSearchParams(location.search).get('letter');
+  if (/^ltr_[a-f0-9]{32}$/.test(id) && destination.pathname !== location.pathname) {
+    CMUArchive.records().then(rows => {
+      if (rows.some(row => row.id === id)) {
+        destination.searchParams.set('letter', id);
+        location.replace(destination);
+      }
+    }).catch(() => { /* The existing reader handles unavailable catalogues. */ });
+  }
+}

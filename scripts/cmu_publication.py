@@ -7,6 +7,8 @@ from pathlib import Path
 import re
 import unicodedata
 
+from scripts.cmu_collections import COLLECTIONS, collection_key
+
 
 LANGUAGE_NAMES = {
     'English': ('en', 'eng'),
@@ -122,8 +124,10 @@ def build(root: Path, folder, links, unresolved):
         identifier = letter['letter_id']
         source = letter['archive_source']
         details = browse_details(letter, source)
-        node = int(source['url'].rsplit('/', 1)[-1])
-        collection = 'douglass' if 'Earl Douglass' in source['collection'] else 'diplodocus'
+        node = source.get('catalogue_item')
+        if node is None:
+            node = int(source['url'].rsplit('/', 1)[-1])
+        collection = collection_key(source)
         languages = recorded_languages(letter)
         metadata = letter.get('metadata', {})
         if 'language' in metadata:
@@ -150,7 +154,8 @@ def build(root: Path, folder, links, unresolved):
     search = {prefix: asset(root, 'terms', terms) for prefix, terms in sorted(postings.items())}
     assets.update(indexes.values())
     assets.update(search.values())
-    manifest = dict(version=1, indexes=indexes, terms=search,
+    collection_labels = {key: COLLECTIONS[key]['label'] for key in COLLECTIONS if key in indexes}
+    manifest = dict(version=1, indexes=indexes, collections=collection_labels, terms=search,
                     records=sum(map(len, lists.values())),
                     pages=sum(item['scans'] for rows in lists.values() for item in rows))
     payload = json_bytes(manifest)

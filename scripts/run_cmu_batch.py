@@ -2,6 +2,7 @@
 
 import argparse
 from collections import Counter
+from datetime import date
 from pathlib import Path
 import re
 import sys
@@ -13,6 +14,7 @@ from correspondence.cli import parser as correspondence_parser, run
 from correspondence.execution import InterruptedRequest, uncheckpointed_attempts
 from correspondence.review import current_records
 from correspondence.storage import Store, read_json
+from scripts.cmu_collections import COLLECTIONS, catalogue_dates, source_manifest
 
 
 BATCH = 'Diplodocus and Earl Douglass'
@@ -22,7 +24,14 @@ DATE = re.compile(r'(?:(?:(\d{1,2})\s+)?([a-z]+)\s+)?(\d{4})(?: \(year approxima
 
 
 def date_key(source_date):
-    match = DATE.fullmatch(source_date.strip())
+    source_date = source_date.strip()
+    if re.fullmatch(r'\d{4}-\d{2}-\d{2}', source_date):
+        try:
+            value = date.fromisoformat(source_date)
+            return value.year, value.month, value.day
+        except ValueError:
+            return (9999, 13, 32)
+    match = DATE.fullmatch(source_date)
     if not match:
         return (9999, 13, 32)
     day, month, year = match.groups()
@@ -47,9 +56,9 @@ def reading_guide(item):
     return 'letter'
 
 
-def pending_items(items, records, nodes=(), awaiting_outcome=()):
+def pending_items(items, records, nodes=(), awaiting_outcome=(), *, batch=BATCH):
     by_id = {record['letter_id']: record for record in records
-             if record['active'] and record['hints']['folder'] == BATCH}
+             if record['active'] and record['hints']['folder'] == batch}
     counts = Counter()
     queue = []
     for item in items:
@@ -63,20 +72,20 @@ def pending_items(items, records, nodes=(), awaiting_outcome=()):
             status = 'awaiting outcome'
         counts[status] += 1
         if record and status != 'complete':
-            archive_date = next(iter(item['metadata'].get('Date', [])), '')
+            archive_date = next(iter(catalogue_dates(item)[0]), '')
             queue.append(dict(node=node, letter_id=identifier, date=archive_date, title=item['title'],
                               pages=len(item['pages']), guide=reading_guide(item), status=status))
-    return sorted(queue, key=lambda item: (*date_key(item['date']), int(item['node']))), counts
+    return sorted(queue, key=lambda item: (*date_key(item['date']), item['node'].zfill(10))), counts
 
 
-def snapshot(store, items, nodes):
+def snapshot(store, items, nodes, *, batch=BATCH):
     inventory = store.latest('inventory')
     if not inventory:
         raise ValueError('The active CMU inventory is unavailable.')
     records = current_records(store, inventory)
     pending = uncheckpointed_attempts(store.events())
     awaiting_outcome = {lid for lid, attempts in pending.items() if not (attempts[-1][1] or {}).get('response')}
-    return pending_items(items, records, nodes, awaiting_outcome)
+    return pending_items(items, records, nodes, awaiting_outcome, batch=batch)
 
 
 def print_counts(counts):
@@ -91,16 +100,20 @@ def main():
     parser.add_argument('--limit', type=int, default=0)
     parser.add_argument('--config', default='local/config.json')
     parser.add_argument('--archive-item', action='append', default=[])
+    parser.add_argument('--collection', choices=COLLECTIONS)
     parser.add_argument('--plan-only', action='store_true')
     recovery = parser.add_mutually_exclusive_group()
     recovery.add_argument('--retry-interrupted', action='store_true')
     recovery.add_argument('--retry-interrupted-item', help='Allow a retry for one CMU item while keeping queue order')
     args = parser.parse_args()
-    manifest = read_json(WORK / 'manifest.json')
+    collection = COLLECTIONS.get(args.collection, {})
+    batch = collection.get('batch', BATCH)
+    manifest = read_json(source_manifest(args.collection) if args.collection else WORK / 'manifest.json')
     if not manifest:
         raise ValueError('The CMU source manifest is unavailable.')
+    items = [item for item in manifest['items'] if not args.collection or item['collection'] == args.collection]
     store = Store('local/full-collection')
-    queue, counts = snapshot(store, manifest['items'], args.archive_item)
+    queue, counts = snapshot(store, items, args.archive_item, batch=batch)
     print_counts(counts)
     chosen = queue[:args.limit] if args.limit else queue
     retry_ids = {item['letter_id'] for item in chosen if item['node'] == args.retry_interrupted_item}
@@ -125,12 +138,21 @@ def main():
                       f"Use -RetryInterruptedItem {item['node']} only if you accept a possible repeat charge.")
         return 0
 
+    if batch != BATCH:
+        if not manifest.get('inventory_complete'):
+            raise ValueError('The selected CMU collection still has intake work pending.')
+        existing = read_json(WORK / 'manifest.json')
+        _, existing_counts = snapshot(store, existing['items'], ())
+        if existing_counts['complete'] != len(existing['items']):
+            raise ValueError('Finish the Diplodocus and Earl Douglass queue before starting another CMU collection.')
     command = ['--store', str(store.root), '--config', args.config, '--local-exports-only',
                'transcribe', '--env-file', '.env', '--output', 'local/full-exports', '--fit-request']
     if args.retry_interrupted:
         command.append('--retry-interrupted')
     guides = {name: (PROJECT / 'scripts' / 'cmu-reading-guides' / (name + '.txt')).read_text(encoding='utf-8-sig').strip()
               for name in {item['guide'] for item in chosen}}
+    if context := collection.get('context'):
+        guides = {name: guide + '\n\n' + context for name, guide in guides.items()}
     for item in chosen:
         command.extend(('--pending-letter', item['letter_id']))
     try:
@@ -141,11 +163,12 @@ def main():
         item = next(row for row in chosen if row['letter_id'] == error.letter_id)
         print(f"Stopped at CMU item {item['node']} because the previous request has an unknown outcome. "
               'A retry can be billed again.', file=sys.stderr)
-        print(f"Resume in catalogue order with .\\scripts\\Transcribe-CmuBatch.ps1 "
+        selection = f'-Collection {args.collection} ' if args.collection else ''
+        print(f"Resume in catalogue order with .\\scripts\\Transcribe-CmuBatch.ps1 {selection}"
               f"-RetryInterruptedItem {item['node']}", file=sys.stderr)
         return 1
     finally:
-        print_counts(snapshot(store, manifest['items'], args.archive_item)[1])
+        print_counts(snapshot(store, items, args.archive_item, batch=batch)[1])
 
 
 if __name__ == '__main__':

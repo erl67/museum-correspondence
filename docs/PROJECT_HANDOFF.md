@@ -29,6 +29,26 @@ during this resumed work.
 
 ## Responsibilities
 
+### Correspondence Explorer and Page Pairs
+
+Future correspondence layout work belongs in this project. Start with the
+[reader layout handoff](cmu/reader-layout.md) for the maintained files, design
+decisions, editorial additions, outstanding source checks and release scope.
+For published pages with text and one known non-English record language,
+Page Pairs offers a Google Translate link alongside any saved translation.
+The link opens the original page text in a separate tab.
+
+### Andrew Carnegie Correspondence intake
+
+The [intake guide](cmu/andrew-carnegie.md) records the scope, source audit, staging files and
+handoff to the CMU queue. A separate working directory holds Carnegie's source receipts and
+preview while the earlier CMU records are processing. The existing website path and stable
+letter URLs serve all CMU collections. The staged browse manifest supplies the collection
+choices. Regular release preparation adds a reconciled collection with `-IncludeCollection`
+and uses its prepared source inventory to check expected pages. The scan-only release uses the
+verified public baseline and the Carnegie scan receipts, with source links for records that carry
+an explicit copyright flag and their matching copies.
+
 ### Public website mirror — 2026-11-20
 
 The canonical public catalogue is [ericlaslo.com/birds/letters](https://ericlaslo.com/birds/letters).
@@ -43,7 +63,7 @@ the global `--local-exports-only` flag. This keeps working outputs local for tha
 and leaves the previous Drive copies intact. Build the website input from eligible records.
 
 The Bird Projects homepage and the expandable archive sections below the main reader's letter
-folders link to the CMU Libraries Diplodocus / Douglass Correspondence Archive. The
+folders link to the correspondence archives. The
 [CMU transcription guide](cmu/README.md) is the reference for the batch, prompt construction,
 and response handling. The repository documentation credits CMU Libraries for the digitized
 scans and links to both source collections. Each CMU source record carries its
@@ -53,9 +73,10 @@ transcription release with `scripts/Publish-CmuBatch.ps1`. Publication is a sepa
 The [incremental mirror workflow](outputs.md#diplodocus-and-earl-douglass) reuses the published scans
 and includes the changed record and search files. `scripts/Publish-CmuBatch.ps1 -PublishLayout`
 publishes the reader interface separately while transcription is in progress.
-Use `scripts/Publish-CmuBatch.ps1 -PrepareSnapshot` to stage completed readings during transcription.
-The snapshot uses the last fully written viewer export and keeps its publication verification separate
-from the active journal and working exports.
+Use `scripts/Publish-CmuBatch.ps1 -Publish` to prepare and publish completed readings from the latest
+fully written viewer export. For a separate snapshot review, use `-PrepareSnapshot` followed by
+`-Publish -UsePrepared`.
+Every CMU data publication rebuilds and verifies the current Explorer and Page Pairs layout.
 Both snapshot and regular releases standardize language labels across the browse filter and record
 pages using `scripts/cmu_publication.py`. The working store retains the recorded metadata and evidence.
 The CMU transcription queue reads the journal and orders unfinished items across both collections

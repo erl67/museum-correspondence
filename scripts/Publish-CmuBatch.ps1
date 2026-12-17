@@ -1,7 +1,11 @@
 [CmdletBinding(DefaultParameterSetName = 'Prepare')]
 param(
+    [Parameter(ParameterSetName = 'Prepare')]
+    [string[]] $IncludeCollection,
     [Parameter(Mandatory, ParameterSetName = 'Publish')]
     [switch] $Publish,
+    [Parameter(ParameterSetName = 'Publish')]
+    [switch] $UsePrepared,
     [Parameter(Mandatory, ParameterSetName = 'PublishLayout')]
     [switch] $PublishLayout,
     [Parameter(Mandatory, ParameterSetName = 'PrepareSnapshot')]
@@ -27,7 +31,9 @@ try {
         return
     }
     if ($Publish) {
-        Invoke-CmuPython scripts/publish_cmu_release.py publish --verify
+        $arguments = @('scripts/publish_cmu_release.py', 'publish', '--verify')
+        if (-not $UsePrepared) { $arguments += '--latest' }
+        Invoke-CmuPython @arguments
         return
     }
     if ($Verify) {
@@ -36,13 +42,15 @@ try {
     }
     if ($PrepareSnapshot) {
         Invoke-CmuPython scripts/publish_cmu_release.py prepare --require-all-pages --snapshot
-        Write-Output "Prepared from a fixed working export. Review $work/batch-website-upload.json before running with -Publish."
+        Write-Output "Prepared from a fixed working export. To publish this exact snapshot, review $work/batch-website-upload.json and use -Publish -UsePrepared."
         return
     }
     $pipeline = @('-m', 'correspondence', '--store', 'local/full-collection', '--config', 'local/config.json', '--local-exports-only')
     Invoke-CmuPython @pipeline match
     Invoke-CmuPython @pipeline export --output local/full-exports
-    Invoke-CmuPython scripts/publish_cmu_release.py prepare --require-all-pages
+    $prepare = @('scripts/publish_cmu_release.py', 'prepare', '--require-all-pages')
+    foreach ($collection in $IncludeCollection) { $prepare += @('--include-collection', $collection) }
+    Invoke-CmuPython @prepare
     Write-Output "Prepared locally. Review $work/batch-website-upload.json before running with -Publish."
 }
 finally {

@@ -6,13 +6,18 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
+import sys
 import time
 from urllib.parse import quote
 
 import requests
 
 
-WORK = Path(__file__).resolve().parents[1] / 'local' / 'cmu-diplodocus-douglass'
+PROJECT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT))
+from scripts.cmu_collections import COLLECTIONS, LEGACY_COLLECTIONS, source_manifest
+
+WORK = PROJECT / 'local' / 'cmu-diplodocus-douglass'
 SITE = 'https://ericlaslo.com'
 ARCHIVE = '/birds/letter-reader/diplodocus-and-earl-douglass/'
 ARCHIVE_DIRECTORY = ARCHIVE.removeprefix('/birds/').rstrip('/')
@@ -34,6 +39,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--require-all-pages', action='store_true')
     parser.add_argument('--archive-only', action='store_true')
+    parser.add_argument('--scan-only', action='store_true')
     args = parser.parse_args()
     staged = WORK / 'batch-site' / 'letter-reader'
     archive = staged / 'diplodocus-and-earl-douglass'
@@ -54,19 +60,40 @@ if __name__ == '__main__':
     manifest = live_manifest.json()
     index_files = list(manifest['indexes'].values())
     rows = [row for path in index_files for row in checked(path, fetch(ARCHIVE + path).content)]
-    assert len(rows) == len({row['id'] for row in rows}) == manifest['records'] == 1142
-    assert Counter(row['collection'] for row in rows) == {'diplodocus': 594, 'douglass': 548}
+    expected_rows = Counter(diplodocus=594, douglass=548)
+    expected_pages = Counter(diplodocus=908, douglass=1308)
+    plan = json.loads((WORK / 'batch-website-upload.json').read_bytes())
+    source_only = set(plan.get('source_links_only', ()))
+    additional_sources = {}
+    for key in manifest['indexes'].keys() - set(LEGACY_COLLECTIONS):
+        sources = json.loads(source_manifest(key, WORK.parent).read_bytes())
+        assert sources['inventory_complete'], key
+        for record in sources['items']:
+            if record['collection'] == key:
+                node = str(record['node'])
+                additional_sources[(key, int(node) if node.isdecimal() else node)] = record
+                expected_rows[key] += 1
+                if str(node) not in source_only:
+                    expected_pages[key] += len(record['pages'])
+    assert len(rows) == len({row['id'] for row in rows}) == manifest['records']
+    assert Counter(row['collection'] for row in rows) == expected_rows
     postings_file = manifest['terms']['di']
     assert checked(postings_file, fetch(ARCHIVE + postings_file).content).get('diplodocus')
     archive_files = {*index_files, *manifest['terms'].values(), *(row['file'] for row in rows)}
     direct = ['ltr_c96bfb206c5e5c608ec2f1416426d2e8']
     representative = {86601, 86647, 86654, 86657, 86658, 86659, 86663, 87186, 87226, 87731, 87736}
+    for key in manifest['indexes'].keys() - set(LEGACY_COLLECTIONS):
+        nodes = sorted((node for collection, node in additional_sources if collection == key), key=str)
+        representative.update((nodes[0], nodes[len(nodes) // 2], nodes[-1]))
+    if args.scan_only:
+        representative.update(int(node) for node in source_only if node.isdecimal())
     by_collection, scans, links = Counter(), {}, set()
     verified_pages = 0
     for row in rows:
         path = row['file']
         payload = (archive / path).read_bytes()
         node = row['node']
+        collection = row['collection']
         if node in representative:
             assert fetch(ARCHIVE + path).content == payload
             direct.append(row['id'])
@@ -75,18 +102,28 @@ if __name__ == '__main__':
         assert letter['letter_id'] == row['id'] and len(letter['scans']) == row['scans']
         assert bool(letter['pages']) == row['has_text']
         citation = letter['archive_source']
-        assert citation['url'] == f'https://digitalcollections.library.cmu.edu/node/{node}'
-        assert citation['repository'] == 'Carnegie Museum of Natural History'
-        assert citation['source'] == 'CMU Libraries' and citation['clearance']
-        source = json.loads((WORK / 'items' / f'{node}.json').read_bytes())
-        if row['scans'] or args.require_all_pages:
+        assert citation['clearance']
+        work = WORK.parent / COLLECTIONS[collection]['work']
+        source = (additional_sources.get((collection, node)) or
+                  json.loads((work / 'items' / f'{node}.json').read_bytes()))
+        assert citation['url'] == source['catalogue_url']
+        assert citation['source'] == source.get('digital_source', 'CMU Libraries')
+        assert citation['repository'] == ', '.join(source['metadata'].get('Original Repository', []))
+        if str(node) in source_only:
+            assert not letter['scans'] and citation['scan_access'] == 'source'
+            assert citation['source_scan_pages'] == len(source['pages'])
+        elif row['scans'] or args.require_all_pages:
             assert len(letter['scans']) == len(source['pages'])
+        if args.scan_only and collection in plan['scan_only']:
+            assert not letter['pages']
         if letter['pages']:
             assert [page['image_id'] for page in letter['pages']] == [scan['image_id'] for scan in letter['scans']]
         for position, scan in enumerate(letter['scans'], 1):
             assert scan['order'] == position
-            receipt = json.loads((WORK / 'jpegs' / str(node) / f'{position:03}.json').read_bytes())
-            relative = receipt.get('drive_relative_path') or 'Diplodocus and Earl Douglass/' + Path(receipt['drive_path']).name
+            receipt = (source['pages'][position - 1] if collection not in LEGACY_COLLECTIONS else
+                       json.loads((work / 'jpegs' / str(node) / f'{position:03}.json').read_bytes()))
+            relative = receipt.get('drive_relative_path') or (
+                COLLECTIONS[collection]['batch'] + '/' + Path(receipt['drive_path']).name)
             assert scan['path'] == relative and scan['revision'] == receipt['sha256']
             if node in representative:
                 response = fetch('/birds/scans/Correspondence/' + quote(scan['path'], safe='/'))
@@ -101,7 +138,7 @@ if __name__ == '__main__':
             assert any(ref['reference'].get('date_normalized') == '1899-09-02' for ref in entry['unresolved'])
     assert len(scans) == manifest['pages']
     if args.require_all_pages:
-        assert by_collection == {'diplodocus': 908, 'douglass': 1308}, by_collection
+        assert by_collection == expected_pages, by_collection
         assert sum(1 for _, _, rel in links if rel == 'encloses') == 1
         assert sum(1 for _, _, rel in links if rel == 'related_subject') >= 7
     for identifier in direct:
@@ -113,11 +150,16 @@ if __name__ == '__main__':
     homepage = fetch('/birds/').text
     assert all(f'diplodocus-and-earl-douglass/?collection={collection}' in homepage
                for collection in ('diplodocus', 'douglass'))
+    if args.scan_only:
+        assert 'collection=carnegie' in homepage and 'Scans available. Transcription in progress.' in homepage
     archive_baseline = WORK / 'source' / 'live-archive-verified.json'
     layout = json.loads(archive_baseline.read_bytes()).get('layout', {}) if args.archive_only else {}
     if not args.archive_only:
+        archive_layout = ['index.html', 'archive-data.js', 'catalogue.js', 'catalogue.css', 'analytics.js']
+        if 'href="favicon.svg' in (archive / 'index.html').read_text(encoding='utf-8'):
+            archive_layout.append('favicon.svg')
         for filename in ('letter-reader/index.html', 'letter-reader/reader.js',
-                         *(f'{ARCHIVE_DIRECTORY}/{name}' for name in ('index.html', 'archive-data.js', 'catalogue.js', 'catalogue.css', 'analytics.js'))):
+                         *(f'{ARCHIVE_DIRECTORY}/{name}' for name in archive_layout)):
             relative = filename.removeprefix('letter-reader/')
             url = '/birds/' + (filename.removesuffix('index.html') if filename.endswith('/index.html') else filename)
             payload = fetch(url).content
@@ -126,6 +168,7 @@ if __name__ == '__main__':
     (WORK / 'source' / 'live-catalogue-verified.json').write_bytes(online.content)
     archive_baseline.write_text(json.dumps(dict(
         files=sorted(archive_files), scans=scans, ids=[row['id'] for row in rows], layout=layout,
+        collections=list(manifest.get('collections', manifest['indexes'])),
         transcribed_ids=[row['id'] for row in rows if row['has_text']],
         manifest_sha256=sha256(live_manifest.content).hexdigest())), encoding='utf-8')
     print(f'Verified {len(rows)} archive records, {len(older)} existing records, and {len(scans)} public scan references.')

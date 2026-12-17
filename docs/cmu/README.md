@@ -1,7 +1,8 @@
-# CMU Libraries Diplodocus / Douglass Correspondence Archive
+# CMU Libraries Correspondence Archive
 
 This guide explains how the Museum Correspondence project reads material from the Carnegie
-Museum of Natural History's Diplodocus and Earl Douglass collections with Gemini. The same
+Museum of Natural History's Diplodocus and Earl Douglass collections and the Carnegie Library
+of Pittsburgh's Andrew Carnegie Correspondence Collection with Gemini. The same
 batch handles letters, telegrams, field notes, reports, forms, maps, photographs, and printed
 material. An item can contain more than one kind of page. The program reads the whole set
 together and keeps the transcription associated with each individual scan.
@@ -17,8 +18,8 @@ Gemini key in the local `.env` file.
 .\scripts\Transcribe-CmuBatch.ps1 -PlanOnly -Limit 20
 ```
 
-The plan lists up to 20 pending items without contacting Gemini. The queue sorts across both
-collections by catalogue date, oldest first. A month-only or year-only entry sorts at the end of
+The plan lists up to 20 pending items without contacting Gemini. The default queue sorts across
+Diplodocus and Earl Douglass by catalogue date, oldest first. A month-only or year-only entry sorts at the end of
 its stated period. Undated items come last, and the CMU catalogue number breaks ties. Each run
 consults the journal and skips items with a current complete result. The active local
 configuration uses the model's full 65,536-token output cap, high thinking, and 450
@@ -35,6 +36,10 @@ catalogue number appears in the public `/node/86663` URL, the batch plan, and th
 index. The digital object identifier from the CMU manifest is used for page grouping and to derive
 the project's `ltr_…` record ID. The `img_…` IDs identify individual scans in the request and the
 returned transcription. [Identifier and revision details](../schema.md#identity-and-inventory)
+
+Use `-Collection carnegie -PlanOnly` to inspect Andrew Carnegie after the
+[intake and inventory handoff](andrew-carnegie.md). The collection adds source context about
+Carnegie's correspondents, philanthropic work and institutional names to the selected reading guide.
 
 ## How the prompt is built
 
@@ -154,10 +159,10 @@ local paths.
 
 ## Attribution
 
-CMU Libraries provided the digitized scans from these two Carnegie Museum of Natural History
-collections. The Museum Correspondence project handles scan processing, Gemini transcription,
+CMU Libraries provided the digitized scans. The Museum Correspondence project handles scan processing, Gemini transcription,
 and the reader. The original documents and scans retain their applicable rights. Consult the
 rights statement on each CMU source record.
 
 - [CMU Libraries Diplodocus Collection](https://digitalcollections.library.cmu.edu/cmu-collection/carnegie-museum-natural-history-diplodocus-collection)
 - [CMU Libraries Earl Douglass Collection](https://digitalcollections.library.cmu.edu/cmu-collection/carnegie-museum-natural-history-earl-douglass)
+- [CMU Libraries Andrew Carnegie Collections](https://digitalcollections.library.cmu.edu/cmu-collection/andrew-carnegie-collections)

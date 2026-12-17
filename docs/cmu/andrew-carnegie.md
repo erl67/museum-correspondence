@@ -1,0 +1,76 @@
+# Andrew Carnegie Correspondence intake
+
+The Carnegie Library of Pittsburgh holds the Andrew Carnegie Correspondence Collection. CMU
+catalogues it under the Andrew Carnegie Collections umbrella. The import uses item-level series
+and digital object identifiers to determine membership and keeps clippings, telegrams, enclosures
+and other material in the same inventory as the letters.
+
+- [CMU Libraries umbrella collection](https://digitalcollections.library.cmu.edu/cmu-collection/andrew-carnegie-collections)
+- [POWER Library supplementary catalogue](https://digitalcollections.powerlibrary.org/3NF1O1gsgj1FcdXLs3tsxsevyF7/items?q=%22Andrew+Carnegie+Correspondence+Collection%22)
+
+## Staging files
+
+Keep the working package under `local/cmu-andrew-carnegie`. Its `source` folder preserves the
+raw catalogue pages and IIIF manifests. The `items` and `jpegs` folders contain parsed source
+records and ordered, full-resolution JPEGs with checksums and page receipts. The intake resumes
+from these files after an interruption.
+
+| File | What to check |
+| --- | --- |
+| `catalogue-selection.json` | Browse coverage and node gaps checked against item-level membership |
+| `item-summary.tsv` and `inventory-audit.json` | Field coverage, source rights, expected canvases, downloaded and staged bytes, and errors |
+| `supplementary-reconciliation.json` | POWER Library holdings and candidate matches by title and date |
+| `power-supplement.json` and `candidate-document-mirrors.json` | Reconciled alternate sources and other complete page sequences for duplicate review |
+| `attachment-and-bundle-review.json` | Source associations and multiple catalogued documents in one archival bundle |
+| `cross-collection-candidates.json` | Exact hash matches and possible counterpart letters for staff review |
+| `manifest.json` and `grouping.json` | Stable archival IDs, source citations, and ordered scan paths |
+| `grouping-with-existing.json` | Candidate inventory overrides that include the previous groups and Carnegie |
+| `reader-preview` | Shared reader layout and browse shards built locally |
+| `REPORT.md` and `stage-verification.json` | Intake totals and offline verification of the staged inventory and reader |
+
+Count catalogue records and IIIF canvases separately. A catalogue extent of one item can include
+several letters, an envelope, or enclosures. Source descriptions, associated records and
+individual pages provide the evidence for document boundaries. A shared title or correspondent
+suggests a connection for review. Keep rights statements and flag any source restriction for
+resolution before release.
+
+The telegram to S. H. Church dated 14 April 1911 has a POWER Library Date field of `1011-04-14`.
+The catalogue title and the telegram's receipt stamp give 1911. The item-specific correction in
+[the collection configuration](../../scripts/cmu_collections.py) supplies the reader date and
+queue order. The original source metadata and the published scan path are retained.
+
+## Scan-only release
+
+The scan release appends the Carnegie collection to the last verified public archive. It preserves
+the published browse indexes and transcriptions for the earlier collections. The main Bird Projects
+index links to Andrew Carnegie and labels transcription as in progress. CMU records marked In
+Copyright and their matching POWER Library copies keep their catalogue pages and source scan links.
+
+The live scan release includes 2,231 Carnegie catalogue records and 3,777 hosted page images.
+Twelve catalogue records link to 16 page images at their source. The shared reader lists all
+2,231 records while transcription is pending.
+
+Prepare this release with `scripts/publish_cmu_release.py prepare --scan-only --include-collection carnegie`.
+Inspect the local upload plan before running the authorized publish command.
+
+## Handoff after the earlier batch finishes
+
+The staged scans go in the `Andrew Carnegie` folder under the correspondence Drive root. Keep
+the source receipt package locally with the store. After the earlier batch finishes, merge
+Carnegie's grouping rows with the current inventory overrides and refresh only the new Drive
+folder. If the existing overrides have changed, rebuild the combined grouping file from the latest
+inventory before refreshing. Check the plan before the live run.
+
+```powershell
+.\scripts\Transcribe-CmuBatch.ps1 -Collection carnegie -PlanOnly -Limit 20
+```
+
+Use the same command without `-PlanOnly` to enter the existing queue. It uses the same page
+schema, provider settings, quota, request preparation, review and relationship history. Collection
+context and the public label are defined in [the CMU collection configuration](../../scripts/cmu_collections.py).
+
+After transcription and review, `Publish-CmuBatch.ps1 -IncludeCollection carnegie` prepares the
+combined release for inspection. It uses the same record and term shards, ordered media and
+stable `/letter/<id>` links. The Andrew Carnegie filter uses `?collection=carnegie` on the existing
+CMU catalogue URL. Follow the separate [website release workflow](../outputs.md#diplodocus-and-earl-douglass)
+when the combined release is ready.

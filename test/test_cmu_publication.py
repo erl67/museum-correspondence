@@ -41,6 +41,17 @@ class ArchivePublicationTests(unittest.TestCase):
         self.assertTrue(updated.endswith(original))
         self.assertEqual(homepage_entry(updated), updated)
 
+    def test_carnegie_scan_release_replaces_the_homepage_preparation_notice(self):
+        earlier = ('<a href="./letter-reader/diplodocus-and-earl-douglass/?collection=diplodocus">Diplodocus</a>\n'
+                   '<a href="./letter-reader/diplodocus-and-earl-douglass/?collection=douglass">Earl Douglass</a>\n')
+        original = earlier + '<p class="pending">Andrew Carnegie <span>in preparation</span></p>'
+        keys = ('diplodocus', 'douglass', 'carnegie')
+        updated = homepage_entry(original, keys, ('carnegie',))
+        self.assertTrue(updated.startswith(earlier))
+        self.assertIn('?collection=carnegie">Andrew Carnegie</a>', updated)
+        self.assertIn('Scans available. Transcription in progress.', updated)
+        self.assertEqual(homepage_entry(updated, keys, ('carnegie',)), updated)
+
     def test_language_aliases_and_multilingual_metadata(self):
         for value, normalized, expected in [
             ('Français / fr-CA / fre / French', 'fr', ['French']),
@@ -54,6 +65,26 @@ class ArchivePublicationTests(unittest.TestCase):
             with self.subTest(value=value, normalized=normalized):
                 field = dict(value=value, normalized=normalized)
                 self.assertEqual(recorded_languages({'metadata': {'language': field}}), expected)
+
+    def test_cmu_collections_share_browse_and_search_and_keep_cross_archive_links(self):
+        rows = []
+        for node, collection in [(1, 'diplodocus'), (2, 'douglass'), (3, 'carnegie')]:
+            source = dict(url=f'https://digitalcollections.library.cmu.edu/node/{node}', title='A to B',
+                          collection_key=collection, genre='letters', date='1901', series='', holding='', item_id=str(node))
+            rows.append(dict(letter_id=f'record-{node}', archive_source=source, summary='A to B',
+                             scans=[], pages=[dict(text='Museum trustees', annotations=[])]))
+        link = dict(from_letter='record-1', to_letter='record-3', relation='related_subject', status='confirmed')
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            manifest, _ = build(root, {'letters': rows}, [link], [])
+            self.assertEqual(set(manifest['indexes']), {'diplodocus', 'douglass', 'carnegie'})
+            self.assertEqual(manifest['collections']['carnegie'], 'Andrew Carnegie')
+            postings = json.loads((root / manifest['terms']['mu']).read_bytes())
+            self.assertEqual(postings['museum'], [1, 2, 3])
+            for key in ('diplodocus', 'carnegie'):
+                row, = json.loads((root / manifest['indexes'][key]).read_bytes())
+                record = json.loads((root / row['file']).read_bytes())
+                self.assertEqual(record['links'], [link])
 
     def test_record_updates_leave_other_records_and_browse_lists_addressable(self):
         def record(number, text):

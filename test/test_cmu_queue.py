@@ -25,6 +25,21 @@ class CmuQueueTests(Workspace):
         self.assertEqual(queue[0]['status'], 'awaiting outcome')
         self.assertEqual(counts['complete'], 1)
 
+    def test_corrected_cmu_date_drives_queue_order_without_editing_source(self):
+        batch = 'Andrew Carnegie'
+        item = dict(node='3NF8rrfVDh1lAS1eehlZ9XpZuGD', catalogue_id='ltr_corrected',
+                    source_archive_id='PowerLibrary_3NF8rrfVDh1lAS1eehlZ9XpZuGD', title='Telegram',
+                    pages=[1], metadata={'Date': ['14 April 1011']})
+        earlier = dict(node='earlier', catalogue_id='ltr_earlier', title='Letter', pages=[1],
+                       metadata={'Date': ['13 April 1911']})
+        records = [dict(letter_id=row['catalogue_id'], active=True, hints={'folder': batch}, execution='unprocessed')
+                   for row in (item, earlier)]
+
+        queue, _ = pending_items([item, earlier], records, batch=batch)
+
+        self.assertEqual([row['date'] for row in queue], ['13 April 1911', '14 April 1911'])
+        self.assertEqual(item['metadata']['Date'], ['14 April 1011'])
+
     def test_fitting_preserves_full_resolution_when_only_the_page_count_is_over_limit(self):
         self.setup_letter()
         config, request = fit_request(self.inventory, self.letter, replace(self.config, max_pages=1))

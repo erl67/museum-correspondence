@@ -11,6 +11,7 @@ from correspondence.images import fit_request
 from correspondence.prompt import known_correspondents
 from correspondence.review import people
 from correspondence.storage import Store, atomic_json
+from scripts.cmu_collections import COLLECTIONS
 
 
 def main():
@@ -23,7 +24,7 @@ def main():
     store = Store('local/full-collection')
     inventory = store.latest('inventory')
     letter = next((row for row in inventory['letters'] if row['letter_id'] == args.letter and row['active']), None)
-    if not letter or letter['hints'].get('folder') != 'Diplodocus and Earl Douglass':
+    if not letter or letter['hints'].get('folder') not in {row['batch'] for row in COLLECTIONS.values()}:
         raise ValueError('The selected ID does not belong to the active CMU batch.')
     config, request = fit_request(inventory, letter, load_config(args.config),
                                   reading_guide=args.guide.read_text(encoding='utf-8-sig').strip(),

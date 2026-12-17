@@ -13,7 +13,7 @@ remain separate.
 The Python command line processes the working collection on Google Drive. The public website
 serves mirrored copies of the scans and transcription outputs. The former Google Apps Script
 viewer is retained as a reference. The correspondence reader also links to the
-[CMU Libraries Diplodocus / Douglass Correspondence Archive](#cmu-libraries-diplodocus--douglass-correspondence-archive).
+[CMU Libraries Correspondence Archive](#cmu-libraries-correspondence-archive).
 The current `test/inputs` contains 25 tracked JPEGs
 in two correspondent folders, forming eight provisional letters with 2, 4, 2, 4, 2, 7, 3,
 and 1 ordered pages. The original six scans remain byte-identical after their external move
@@ -25,6 +25,9 @@ fixtures, not verified reference transcriptions, and do not establish confirmed 
 | Task | Guide |
 | --- | --- |
 | Transcribe CMU archive material or inspect its Gemini prompt | [CMU archive transcription guide](docs/cmu/README.md) |
+| Check Andrew Carnegie catalogue coverage and local staging | [Andrew Carnegie intake](docs/cmu/andrew-carnegie.md) |
+| Maintain the Correspondence Explorer and Page Pairs reader | [Reader layout handoff](docs/cmu/reader-layout.md) |
+| Prepare and publish the latest saved CMU transcriptions | [CMU publication workflow](docs/outputs.md#diplodocus-and-earl-douglass) |
 | Add a newly scanned correspondent folder | [Add a batch to the existing collection](docs/drive-transcription.md#add-a-new-folder-to-the-existing-collection) |
 | Reread one letter or a selected set | [Rerunning letters](docs/rerunning.md) |
 | Supply recognition notes for an individual writer | [Handwriting recognition and writer profiles](docs/handwriting.md) |
@@ -32,11 +35,13 @@ fixtures, not verified reference transcriptions, and do not establish confirmed 
 | Understand report and viewer updates | [Outputs and automatic updates](docs/outputs.md) |
 | Set up the Drive collection for the first time | [Drive transcription guide](docs/drive-transcription.md) |
 
-## CMU Libraries Diplodocus / Douglass Correspondence Archive
+## CMU Libraries Correspondence Archive
 
 The CMU archive covers letters, telegrams, field notes, reports, forms, maps, photographs,
-and printed material from the Carnegie Museum of Natural History's Diplodocus and Earl
-Douglass collections. The batch uses Gemini to read one complete archival item at a time.
+and printed material. The Diplodocus and Earl Douglass collections come from the Carnegie Museum
+of Natural History. The Andrew Carnegie intake covers the Andrew Carnegie Correspondence Collection
+held at the Carnegie Library of Pittsburgh. The batch uses Gemini to read one complete archival item
+at a time.
 The [CMU transcription guide](docs/cmu/README.md) follows an item from the queue through the
 prompt, the response checks, and the saved transcription.
 
@@ -82,9 +87,15 @@ queue to that source catalogue number. The batch skips completed items
 and resumes from saved results. Truncated responses stay pending and can use a higher
 output cap on the next run. See the [CMU guide](docs/cmu/README.md#run-or-inspect-a-batch)
 for configuration, retries, and where to find the exact prompt from a past attempt.
+Use `-Collection carnegie` to select the Andrew Carnegie intake after it joins the working inventory.
+The [intake guide](docs/cmu/andrew-carnegie.md) covers staging and the handoff to the shared queue.
 
 Read the [CMU archive](https://ericlaslo.com/birds/letter-reader/diplodocus-and-earl-douglass/) or
 see the [website release workflow](docs/outputs.md#diplodocus-and-earl-douglass).
+In Page Pairs, use **Text language** to switch to saved English when available.
+For readable pages in records with one non-English language, use **Google Translate**
+beside the transcription to open the original text in a new tab, including when a saved
+translation is available. [Reader layout handoff](docs/cmu/reader-layout.md)
 
 ## Scan filenames
 
@@ -326,16 +337,19 @@ More detail: [configuration](docs/configuration.md), [transcription conventions]
 
 ## Licensing & Attribution
 
-Original content is licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
+Original content is licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)
+unless an individual file carries a different notice.
 The [software terms](LICENSE) allow noncommercial use, modification and sharing of the code.
-Credit the project by name and link to the source where practicable.
+When sharing under those terms, credit the project by name and link to the source where practicable.
 Collection materials and third-party works retain their own terms.
 
 ### CMU archive attribution
 
-CMU Libraries provided the digitized scans from the Carnegie Museum of Natural History.
+CMU Libraries provided the digitized scans from the Carnegie Museum of Natural History and the
+Carnegie Library of Pittsburgh.
 The Museum Correspondence project handles scan processing, Gemini transcription, and the reader.
 The original documents and scans retain their applicable rights. Consult the rights statement
 on each CMU source record.
 [CMU Libraries Diplodocus Collection](https://digitalcollections.library.cmu.edu/cmu-collection/carnegie-museum-natural-history-diplodocus-collection) ·
-[CMU Libraries Earl Douglass Collection](https://digitalcollections.library.cmu.edu/cmu-collection/carnegie-museum-natural-history-earl-douglass)
+[CMU Libraries Earl Douglass Collection](https://digitalcollections.library.cmu.edu/cmu-collection/carnegie-museum-natural-history-earl-douglass) ·
+[CMU Libraries Andrew Carnegie Collections](https://digitalcollections.library.cmu.edu/cmu-collection/andrew-carnegie-collections)
