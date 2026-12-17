@@ -98,7 +98,7 @@ const CMUArchive = (() => {
   return {collections, records, searchTerms, searchable, documentGroup, pageLabel, postings, read, randomRecord};
 })();
 
-// Shared /letter/ bookmarks first reach the older folder reader. Only route IDs
+// Historical record bookmarks first reach the folder reader. Only route IDs
 // present in the published archive. Other readers and folder shortcuts stay put.
 if (typeof window !== 'undefined' && document.getElementById('reader-home')) {
   const destination = new URL('./', document.currentScript.src);
@@ -106,7 +106,8 @@ if (typeof window !== 'undefined' && document.getElementById('reader-home')) {
   if (/^ltr_[a-f0-9]{32}$/.test(id) && destination.pathname !== location.pathname) {
     CMUArchive.records().then(rows => {
       if (rows.some(row => row.id === id)) {
-        destination.searchParams.set('letter', id);
+        destination.search = location.search;
+        destination.hash = location.hash;
         location.replace(destination);
       }
     }).catch(() => { /* The existing reader handles unavailable catalogues. */ });

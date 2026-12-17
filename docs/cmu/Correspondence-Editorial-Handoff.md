@@ -6,7 +6,7 @@
 
 Help me bring out the history in our museum correspondence. Start with Diplodocus, Earl Douglass and Andrew Carnegie. A reader should be able to see what happened, read the actual page, follow the next development, and open the relevant specimen or place in the Collection Atlas. Keep the approved Explorer and Page Pairs design. The immediate assignment is editorial work. Keep it separate from page redesign, transcription processing and publication.
 
-Use the **museum-correspondence** checkout. Read `AGENTS.md`, `docs/PROJECT_HANDOFF.md` and `docs/cmu/reader-layout.md`. Inspect the current state before relying on this snapshot. The implemented reader is under `website/letter-reader/diplodocus-and-earl-douglass/`. The Atlas project is a reference for link behavior. No change to Atlas, the homepage or the separate Smith and Shufeldt reader is requested.
+Use the **museum-correspondence** checkout. Read `AGENTS.md`, `docs/PROJECT_HANDOFF.md` and `docs/cmu/reader-layout.md`. Inspect the current state before relying on this snapshot. The implemented reader is under `website/correspondence/`. The Atlas project is a reference for link behavior. No change to Atlas, the homepage or the separate Smith and Shufeldt reader is requested.
 
 For a first pass, bring me a small, source-checked editorial preview. Start with the Reed and Peterson letters below. Give me the two public summaries, a story introduction, reading order, one verified quotation, specimen or place links where justified, and a separate evidence note. Flag any proposed link that would overstate the evidence. Keep that work local for review. This handoff gives no authorization to publish, commit, push, modify archival data or run another transcription batch.
 
@@ -80,13 +80,13 @@ The four original paths are **One skeleton, then a quarry**, **Moving Dippy**, *
 
 > On Sunday morning Peterson rode into camp carrying an order from Hatcher. Reed appealed to Holland that day. On Monday, Peterson wrote to Holland about the same confrontation. Reed thought a promise had been broken. Peterson had a quarry to keep running.
 
-1. **[W. H. Reed to W. J. Holland, 27 May](https://ericlaslo.com/letter/ltr_28cd57ab10d75093b5106b672234f374)** · node 86662 · Box 1, Folder 56, Document 1 · pp. 1–2
+1. **[W. H. Reed to W. J. Holland, 27 May](https://ericlaslo.com/birds/correspondence/?letter=ltr_28cd57ab10d75093b5106b672234f374)** · node 86662 · Box 1, Folder 56, Document 1 · pp. 1–2
 
    > Hatcher has ordered Reed to turn over the fossils, supplies and accounts to Peterson. Reed says the order breaks a verbal agreement. He appeals to Holland and draws the line at taking orders from Peterson.
 
    Reed underlines his refusal on page 2. “I will never strike a pick in the ground under Mr. Peterson” is visible in the scan. Keep the following qualification in context. Reed still acknowledges Peterson’s abilities as a collector.
 
-2. **[O. A. Peterson to W. J. Holland, 28 May](https://ericlaslo.com/letter/ltr_ff1bfdcb9e925327953bf1ad59adcac4)** · node 86663 · Box 1, Folder 55, Document 1 · p. 1
+2. **[O. A. Peterson to W. J. Holland, 28 May](https://ericlaslo.com/birds/correspondence/?letter=ltr_ff1bfdcb9e925327953bf1ad59adcac4)** · node 86663 · Box 1, Folder 55, Document 1 · p. 1
 
    > Peterson says Reed agreed to surrender the museum’s quarry, cabin and tools but refused to work under him. Peterson has hired back one of the men and plans to keep digging while he waits for instructions.
 

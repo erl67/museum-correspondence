@@ -92,6 +92,12 @@ function matches(entry, filters, terms, postingLists) {
   return terms.every(term => entry.search.includes(term) || postingLists.get(term)?.has(entry.item.node));
 }
 
+function recordLink(id, directory = './') {
+  const url = new URL(directory, location.href);
+  url.searchParams.set('letter', id);
+  return url.href;
+}
+
 function pageLink(filters, page) {
   const url = new URL('./', location.href);
   if (!filters.collection.length) url.searchParams.set('collection', 'none');
@@ -348,9 +354,8 @@ const guides={
 }
 // The public manifest owns the collection labels and membership. The hand-picked
 // story notes below are only used for IDs still present in the public indexes.
-const site=new URL('../../',location.href).href
-const pathFor=id=>new URL('/letter/'+encodeURIComponent(id),location.origin).href
-const street=id=>pathFor(id)
+const site=new URL('../',location.href).href
+
 const validID=id=>/^ltr_[a-f0-9]{32}$/.test(id)
 const safeURL=value=>{
  try{const u=new URL(value);return ['https:','http:'].includes(u.protocol)?u.href:''}catch{return ''}
@@ -737,7 +742,7 @@ function relatedLinks(r,d){
   const label=link.relation==='reply_to'?(reverse?'Later reply':'Replies to'):(link.relation||'Related').replaceAll('_',' ')
   const caption=other?titleFor(other):'View linked record'
   const remarks=[link.status,link.needs_rematch?'Rematch required':'',link.decision_needs_review?'Needs review':''].filter(Boolean).join(' · ')
-  return `<li>${esc(label)} · ${esc(remarks)}<br>${other?`<button class="link" data-reader="${id}">${caption}</button>`:validID(id)?ext(street(id),caption):'Record unavailable'}
+  return `<li>${esc(label)} · ${esc(remarks)}<br>${other?`<button class="link" data-reader="${id}">${caption}</button>`:validID(id)?ext(recordLink(id,'./letters/'),caption):'Record unavailable'}
   ${(link.evidence||[]).map(e=>`<p>${esc(e.quote||'')}</p>`).join('')}</li>`
  }).join('')
  const refs=(d.unresolved||[]).map(x=>`<li>Unresolved reference · ${esc(x.reference?.description||'Unidentified document')}</li>`).join('')
@@ -754,7 +759,7 @@ function recordExtras(r,d){
  ${fieldTable([['Title',esc(a.title||r.item.title)],['Repository',esc(a.repository||'')],['Series',esc(a.series||'')],['Rights',esc(a.rights||'')],['Item',esc(a.item_id||'')],['Archival ID',esc(r.id)]])}
  <div class="actions">${sources}</div>
  <details class="citation"><summary>Citation</summary>
- <p class="citeBody">${esc(citationFor(r))}<br><a target="_blank" rel="noopener" href="${street(r.id)}">${street(r.id)}</a></p>
+ <p class="citeBody">${esc(citationFor(r))}<br><a target="_blank" rel="noopener" href="${recordLink(r.id)}">${recordLink(r.id)}</a></p>
  <button type="button" class="link" data-citation="${r.id}">Copy citation</button><p class="subtle" role="status"></p>
  </details></section>
  ${l.notes?.length?`<div class="detailGroup"><h3>Separate notes</h3>${l.notes.map(v=>`<p>${esc(v)}</p>`).join('')}</div>`:''}
@@ -1076,7 +1081,7 @@ async function startReader(id,push=true,restore=0){
  }
  if(restore)G.scrollTop=restore
  const analytics=window.CMBirdsAnalytics
- analytics?.page('/birds/letter-reader/diplodocus-and-earl-douglass/'+r.item.collection+'/')
+ analytics?.page('/birds/correspondence/'+r.item.collection+'/')
  analytics?.event('correspondence-letter-view')
  if(opened.hasText&&'IntersectionObserver' in window){
   const page=G.querySelector('.paperText')
@@ -1094,7 +1099,7 @@ function backToList(){
  visit(pageURL(),false,{y:archiveScroll})
  showList(archiveScroll)
  if(originButton?.isConnected&&originButton.closest('#explorer'))originButton.focus({preventScroll:true})
- window.CMBirdsAnalytics?.page('/birds/letter-reader/diplodocus-and-earl-douglass/')
+ window.CMBirdsAnalytics?.page('/birds/correspondence/')
 }
 function bindPhotos(root){
  root.querySelectorAll('.photo').forEach(img=>{
@@ -1308,7 +1313,7 @@ document.addEventListener('click',async e=>{
  if(d.v)return doOp(d.v,b)
  if(d.pane)return pane(d.pane)
  if(d.share){
-  const address=street(d.share)
+  const address=recordLink(d.share)
   if(await copyText(address,null)){
    b.textContent="Link copied"
    setTimeout(()=>b.textContent="Copy link",1700)
@@ -1317,7 +1322,7 @@ document.addEventListener('click',async e=>{
  }
  if(d.citation){
   const section=b.closest('.citation')
-  const ok=await copyText(citationFor(byId(d.citation))+' '+street(d.citation),section.querySelector('.citeBody'))
+  const ok=await copyText(citationFor(byId(d.citation))+' '+recordLink(d.citation),section.querySelector('.citeBody'))
   section.querySelector('[role=status]').textContent=ok?'Citation copied.':'Citation selected. Use Copy to finish.'
  }
 })

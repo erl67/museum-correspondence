@@ -5,7 +5,8 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from scripts.cmu_publication import browse_details, build, recorded_languages, verify_staged_export
-from scripts.cmu_reader import homepage_entry
+from scripts.cmu_collections import COLLECTIONS
+from scripts.cmu_reader import homepage_entry, reader_analytics, reader_index
 
 
 class ArchivePublicationTests(unittest.TestCase):
@@ -36,14 +37,14 @@ class ArchivePublicationTests(unittest.TestCase):
     def test_homepage_entry_is_idempotent_and_preserves_other_projects(self):
         original = '        <article aria-labelledby="letters-title">\nMuseum correspondence\n        </article>'
         updated = homepage_entry(original)
-        self.assertIn('diplodocus-and-earl-douglass/?collection=diplodocus', updated)
-        self.assertIn('diplodocus-and-earl-douglass/?collection=douglass', updated)
+        self.assertIn('correspondence/?collection=diplodocus', updated)
+        self.assertIn('correspondence/?collection=douglass', updated)
         self.assertTrue(updated.endswith(original))
         self.assertEqual(homepage_entry(updated), updated)
 
     def test_carnegie_scan_release_replaces_the_homepage_preparation_notice(self):
-        earlier = ('<a href="./letter-reader/diplodocus-and-earl-douglass/?collection=diplodocus">Diplodocus</a>\n'
-                   '<a href="./letter-reader/diplodocus-and-earl-douglass/?collection=douglass">Earl Douglass</a>\n')
+        earlier = ('<a href="./correspondence/?collection=diplodocus">Diplodocus</a>\n'
+                   '<a href="./correspondence/?collection=douglass">Earl Douglass</a>\n')
         original = earlier + '<p class="pending">Andrew Carnegie <span>in preparation</span></p>'
         keys = ('diplodocus', 'douglass', 'carnegie')
         updated = homepage_entry(original, keys, ('carnegie',))
@@ -51,6 +52,31 @@ class ArchivePublicationTests(unittest.TestCase):
         self.assertIn('?collection=carnegie">Andrew Carnegie</a>', updated)
         self.assertIn('Scans available. Transcription in progress.', updated)
         self.assertEqual(homepage_entry(updated, keys, ('carnegie',)), updated)
+        self.assertEqual(homepage_entry(updated, (*keys, 'future-collection')), updated)
+
+    def test_folder_navigation_and_assets_follow_the_new_relative_paths(self):
+        template = '''<link rel="stylesheet" href="../../assets/birds.css">
+<a href="./">Museum correspondence transcriptions</a>
+<a href="../" data-analytics="navigation-correspondence">Archives</a>
+      <div id="results"></div>
+<script src="../../assets/analytics.js?v=37" defer></script>
+<script src="./reader.js?v=12" defer></script>'''
+        page = reader_index(template, COLLECTIONS)
+        for key in COLLECTIONS:
+            self.assertIn(f'href="../?collection={key}"', page)
+        self.assertIn('src="../archive-data.js?', page)
+        self.assertIn('src="../analytics.js?', page)
+        self.assertNotIn('../../assets/analytics.js', page)
+        self.assertIn('src="./reader.js?v=12"', page)
+        with self.assertRaisesRegex(ValueError, 'analytics script exactly once'):
+            reader_index(template.replace('assets/analytics.js', 'assets/other.js'))
+
+    def test_analytics_registers_every_collection_and_defers_direct_records(self):
+        module = reader_analytics('    "/birds/correspondence/": "Correspondence archives",\n      page(here);')
+        for key in COLLECTIONS:
+            self.assertEqual(module.count(f'"/birds/correspondence/{key}/"'), 1)
+        self.assertIn('initial === "/birds/correspondence/" && here.searchParams.has("letter")', module)
+        self.assertIn('if (!pendingLetter && !directRecord) page(here);', module)
 
     def test_language_aliases_and_multilingual_metadata(self):
         for value, normalized, expected in [

@@ -49,14 +49,20 @@ and uses its prepared source inventory to check expected pages. The scan-only re
 verified public baseline and the Carnegie scan receipts, with source links for records that carry
 an explicit copyright flag and their matching copies.
 
-### Public website mirror — 2026-11-20
+### Public website mirror — 2026-12-17
 
-The canonical public catalogue is [ericlaslo.com/birds/letters](https://ericlaslo.com/birds/letters).
-Share individual letters using `https://ericlaslo.com/letter/<archival-id>`. The website hosts
-mirrored files. Google Drive and the Apps Script viewer have been superseded for public reading.
+[Correspondence Explorer](https://ericlaslo.com/birds/correspondence/) serves the archive.
+The [original reader](https://ericlaslo.com/birds/correspondence/letters/) keeps the Smith and
+Shufeldt folders. Both use the same relative paths from [cmbirds.org](https://cmbirds.org/).
+Read the [Bird Projects handoff](bird-projects-handoff.md) before changing URLs, release
+ownership, analytics or hosting rules. The live move preserved the release manifest,
+the folder catalogue, original scans and IDs. Both domains were checked in a browser.
+The former directory remains on hosting for the grace period.
+
+The website hosts mirrored files. Google Drive and the Apps Script viewer have been superseded for public reading.
 `G:\My Drive\Correspondence` remains the main working collection for adding scans, running
-transcriptions and keeping generated working copies. The website project owns the public mirror
-and its refresh. See [outputs and automatic updates](outputs.md#how-the-website-receives-new-readings).
+transcriptions and keeping generated working copies. The website project publishes the original catalogue.
+This project publishes the Explorer and both hosted reader interfaces. See [outputs and automatic updates](outputs.md#how-the-website-receives-new-readings).
 
 For material awaiting publication review, run `inventory`, `transcribe`, and `export` with
 the global `--local-exports-only` flag. This keeps working outputs local for that command
@@ -66,11 +72,11 @@ The Bird Projects homepage and the expandable archive sections below the main re
 folders link to the correspondence archives. The
 [CMU transcription guide](cmu/README.md) is the reference for the batch, prompt construction,
 and response handling. The repository documentation credits CMU Libraries for the digitized
-scans and links to both source collections. Each CMU source record carries its
-item-level rights statement. Archive records use the shared
-`/letter/<id>` route. Keep the source manifest alongside the store and prepare each
+scans and links to the source collections. Each CMU source record carries its
+item-level rights statement. Archive records use
+`correspondence/?letter=<id>`. Keep the source manifest alongside the store and prepare each
 transcription release with `scripts/Publish-CmuBatch.ps1`. Publication is a separate operator action.
-The [incremental mirror workflow](outputs.md#diplodocus-and-earl-douglass) reuses the published scans
+The [incremental mirror workflow](outputs.md#correspondence-explorer) reuses the published scans
 and includes the changed record and search files. `scripts/Publish-CmuBatch.ps1 -PublishLayout`
 publishes the reader interface separately while transcription is in progress.
 Use `scripts/Publish-CmuBatch.ps1 -Publish` to prepare and publish completed readings from the latest
@@ -92,11 +98,9 @@ The older viewer deployment notes below record the previous arrangement.
 
 ### Legacy viewer share links
 
-Public letter pages offer **Copy letter link** in Letter details. Viewer.html builds the
-short URL from the stable ID. If clipboard access fails, the viewer selects the URL for
-manual copying. The website project owns the `/letter/<id>` route and translates it to
-the existing `?letter=<id>` request. Update and verify the website route before deploying
-Viewer.html. The normal viewer navigation keeps its direct Apps Script links.
+The archived Apps Script source links to the website's original folder reader.
+The old individual short URL remains an inbound redirect for saved bookmarks.
+See [viewer maintenance](../apps_script/viewer/README.md) for the historical deployment.
 
 ### Viewer headings, counts, and letter tab titles — 2026-11-18
 

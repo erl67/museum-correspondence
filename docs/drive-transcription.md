@@ -189,7 +189,7 @@ outcome pause the queue. Provider wait instructions and quota limits still apply
 an unknown outcome, inspect the saved attempt and use `-RetryInterruptedItem NODE` if you accept a
 possible repeat charge. The queue stays in catalogue order and the approval applies to that one item.
 Run the publication command after each round when its saved readings are ready for public display.
-[Incremental publication workflow](outputs.md#diplodocus-and-earl-douglass)
+[Incremental publication workflow](outputs.md#correspondence-explorer)
 
 Inspect the longest documents closely against the full-resolution scans when reviewing their saved
 text. `-ArchiveItem` selects particular CMU node numbers for a deliberate follow-up, and `-Config`
@@ -264,7 +264,7 @@ To regenerate the reports from saved results without any Gemini requests, run:
 Always include both the store and output options shown above. The program does not remember
 the last `--output` setting.
 
-Read the public collection at **[ericlaslo.com/birds/letters](https://ericlaslo.com/birds/letters)**.
+Read the public collection at **[ericlaslo.com/birds/correspondence/letters/](https://ericlaslo.com/birds/correspondence/letters/)**.
 `G:\My Drive\Correspondence` is where you add scans and run transcriptions. The website serves
 mirrored files from its own hosting. Drive copies refresh as part of the working workflow, and
 the website mirror refreshes separately. See [how to refresh the mirror](outputs.md#how-the-website-receives-new-readings).

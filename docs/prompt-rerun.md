@@ -93,4 +93,4 @@ export is useful for recovery or after additional local changes; it is not requi
 every successful transcription. [Output updates](outputs.md) lists all refresh triggers.
 
 Refresh the website mirror using the [public reading workflow](outputs.md#how-the-website-receives-new-readings),
-then check the revised letter on [ericlaslo.com/birds/letters](https://ericlaslo.com/birds/letters).
+then check the revised letter on [ericlaslo.com/birds/correspondence/letters/](https://ericlaslo.com/birds/correspondence/letters/).

@@ -98,7 +98,7 @@ beside the scans. Add `--publish-text` to a transcription or export command to e
 for a store that has not used it before.
 
 Drive for desktop syncs the working copies. Refresh the public mirror separately before
-checking the updated letter at [ericlaslo.com/birds/letters](https://ericlaslo.com/birds/letters).
+checking the updated letter at [ericlaslo.com/birds/correspondence/letters/](https://ericlaslo.com/birds/correspondence/letters/).
 See [outputs and automatic updates](outputs.md) for working destinations and the mirror workflow.
 
 ## Resume or repair outputs

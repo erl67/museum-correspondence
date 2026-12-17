@@ -19,7 +19,7 @@ class ArchiveReleaseTests(unittest.TestCase):
             'batch': SimpleNamespace(**dict.fromkeys(('all_records', 'filename_stem', 'item_pages',
                                                        'public_basis'))),
             'collect': SimpleNamespace(json_write=None),
-            'publish_pilot': SimpleNamespace(BATCH=None, DRIVE=None, READER='letter-reader/reader.js',
+            'publish_pilot': SimpleNamespace(DRIVE=None,
                                              WEBSITE=None, attribution=None,
                                              read=lambda path: json.loads(path.read_bytes())),
         }), patch.object(sys, 'path', sys.path.copy()):
@@ -31,7 +31,7 @@ class ArchiveReleaseTests(unittest.TestCase):
         self.release.ARCHIVE_BASELINE = root / 'verified.json'
         self.release.WORKING_EXPORT = root / 'viewer.json'
         self.release.FROZEN_EXPORT = root / 'snapshot.json'
-        self.publisher = Mock(CATALOGUE='letter-reader/catalogue.json', DESTINATION='test')
+        self.publisher = Mock(CATALOGUE='correspondence/letters/catalogue.json', DESTINATION='test')
         self.args = SimpleNamespace(action='dry-run', verify=False)
         self.manifest = self.release.MANIFEST
         (root / self.manifest).parent.mkdir(parents=True)
@@ -47,6 +47,12 @@ class ArchiveReleaseTests(unittest.TestCase):
 
     def test_current_layout_replaces_the_saved_layout_in_a_regular_release(self):
         self.check_current_layout(snapshot=False)
+
+    def test_obsolete_website_publisher_is_rejected_before_transfer(self):
+        self.publisher.CATALOGUE = 'letter-reader/catalogue.json'
+        with self.assertRaisesRegex(ValueError, 'Update the website publisher'):
+            self.release.release(self.publisher, self.args)
+        self.publisher.transfer_batches.assert_not_called()
 
     def test_snapshot_publishes_current_layout_with_its_frozen_data(self):
         self.check_current_layout(snapshot=True)
@@ -71,6 +77,7 @@ class ArchiveReleaseTests(unittest.TestCase):
         def stage(reader, site, collections, in_progress):
             self.assertEqual(collections, self.plan['collections'])
             for name in release.LAYOUT_FILES:
+                (site / name).parent.mkdir(parents=True, exist_ok=True)
                 (site / name).write_bytes(b'current layout')
 
         with (

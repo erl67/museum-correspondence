@@ -149,8 +149,8 @@ An isolated 503 leaves the item pending after its retries. Three such items in a
 the queue. The local quota can also pause a run. For an unknown outcome after an interruption,
 inspect the saved attempt before choosing `-RetryInterruptedItem <number>`. [Batch recovery](../drive-transcription.md#5-transcribe)
 
-The [archive reader](https://ericlaslo.com/birds/letter-reader/diplodocus-and-earl-douglass/) displays
-the saved readings and original scans after a separate [website release](../outputs.md#diplodocus-and-earl-douglass).
+The [archive reader](https://ericlaslo.com/birds/correspondence/) displays
+the saved readings and original scans after a separate [website release](../outputs.md#correspondence-explorer).
 Release preparation standardizes recognized language names and codes for the filter and record
 pages. It preserves language evidence, certainty and the original readings in the working store.
 The repository carries the batch code, shared prompt, six guides, and reader source. Keep

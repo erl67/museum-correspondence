@@ -16,11 +16,12 @@ import requests
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT))
 from scripts.cmu_collections import COLLECTIONS, LEGACY_COLLECTIONS, source_manifest
+from scripts.cmu_reader import DIRECTORY, LETTERS
 
 WORK = PROJECT / 'local' / 'cmu-diplodocus-douglass'
 SITE = 'https://ericlaslo.com'
-ARCHIVE = '/birds/letter-reader/diplodocus-and-earl-douglass/'
-ARCHIVE_DIRECTORY = ARCHIVE.removeprefix('/birds/').rstrip('/')
+ARCHIVE = f'/birds/{DIRECTORY}/'
+FOLDERS = f'/birds/{LETTERS}/'
 SESSION = requests.Session()
 
 
@@ -41,16 +42,16 @@ if __name__ == '__main__':
     parser.add_argument('--archive-only', action='store_true')
     parser.add_argument('--scan-only', action='store_true')
     args = parser.parse_args()
-    staged = WORK / 'batch-site' / 'letter-reader'
-    archive = staged / 'diplodocus-and-earl-douglass'
+    staged = WORK / 'batch-site'
+    archive = staged / DIRECTORY
     if args.archive_only:
-        hosted_reader = fetch('/birds/letter-reader/reader.js').text
+        hosted_reader = fetch(FOLDERS + 'reader.js').text
         assert 'CMUArchive' in hosted_reader
-        reader_script = re.search(r'<script src="\./reader\.js\?v=\d+" defer>', fetch('/birds/letters').text)[0]
+        reader_script = re.search(r'<script src="\./reader\.js\?v=\d+" defer>', fetch(FOLDERS).text)[0]
     else:
         reader_script = re.search(r'<script src="\./reader\.js\?v=\d+" defer>',
-                                  (staged / 'index.html').read_text(encoding='utf-8'))[0]
-    online = fetch('/birds/letter-reader/catalogue.json')
+                                  (staged / LETTERS / 'index.html').read_text(encoding='utf-8'))[0]
+    online = fetch(FOLDERS + 'catalogue.json')
     folders = online.json()['folders']
     assert not any(folder.get('archive_catalogue') for folder in folders)
     older = [row for folder in folders for row in folder['letters']]
@@ -142,13 +143,16 @@ if __name__ == '__main__':
         assert sum(1 for _, _, rel in links if rel == 'encloses') == 1
         assert sum(1 for _, _, rel in links if rel == 'related_subject') >= 7
     for identifier in direct:
-        response = fetch('/letter/' + identifier)
-        assert 'letter=' + identifier in response.url and reader_script in response.text
+        folder_letter = identifier == direct[0]
+        location = FOLDERS if folder_letter else ARCHIVE
+        response = fetch(location + '?letter=' + identifier)
+        assert response.url.startswith(SITE + location + '?letter=' + identifier)
+        assert (reader_script if folder_letter else 'id="explorer"') in response.text
         print('Verified direct record', identifier, response.status_code)
-    landing = fetch('/birds/letters')
-    assert '/birds/letter-reader/' in landing.url and 'id="archive-search"' not in landing.text
+    landing = fetch(FOLDERS)
+    assert landing.url.startswith(SITE + FOLDERS) and 'id="archive-search"' not in landing.text
     homepage = fetch('/birds/').text
-    assert all(f'diplodocus-and-earl-douglass/?collection={collection}' in homepage
+    assert all(f'./{DIRECTORY}/?collection={collection}' in homepage
                for collection in ('diplodocus', 'douglass'))
     if args.scan_only:
         assert 'collection=carnegie' in homepage and 'Scans available. Transcription in progress.' in homepage
@@ -158,12 +162,11 @@ if __name__ == '__main__':
         archive_layout = ['index.html', 'archive-data.js', 'catalogue.js', 'catalogue.css', 'analytics.js']
         if 'href="favicon.svg' in (archive / 'index.html').read_text(encoding='utf-8'):
             archive_layout.append('favicon.svg')
-        for filename in ('letter-reader/index.html', 'letter-reader/reader.js',
-                         *(f'{ARCHIVE_DIRECTORY}/{name}' for name in archive_layout)):
-            relative = filename.removeprefix('letter-reader/')
+        for filename in (f'{LETTERS}/index.html', f'{LETTERS}/reader.js',
+                         *(f'{DIRECTORY}/{name}' for name in archive_layout)):
             url = '/birds/' + (filename.removesuffix('index.html') if filename.endswith('/index.html') else filename)
             payload = fetch(url).content
-            assert payload == (staged / relative).read_bytes(), filename
+            assert payload == (staged / filename).read_bytes(), filename
             layout[filename] = sha256(payload).hexdigest()
     (WORK / 'source' / 'live-catalogue-verified.json').write_bytes(online.content)
     archive_baseline.write_text(json.dumps(dict(

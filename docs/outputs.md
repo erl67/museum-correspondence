@@ -90,8 +90,11 @@ it does not run a new search for candidates. After changed readings or reference
 
 ## How the website receives new readings
 
-The public catalogue is [ericlaslo.com/birds/letters](https://ericlaslo.com/birds/letters).
-Direct letter links use `https://ericlaslo.com/letter/<archival-id>`.
+The [original folder reader](https://ericlaslo.com/birds/correspondence/letters/)
+serves Smith and Shufeldt letters. The [Explorer](#correspondence-explorer) serves
+the larger collections. Each uses its own directory and the same archival ID format.
+Use the copy button in the appropriate reader. See the [Bird Projects handoff](bird-projects-handoff.md)
+for the equivalent cmbirds.org links and which publisher owns each file.
 
 1. Add and transcribe scans in `G:\My Drive\Correspondence`. The collection store retains the
    results and the program refreshes `local/full-exports` and the enabled working copies on Drive.
@@ -106,11 +109,11 @@ The Python commands refresh local and Drive files. Updating the website mirror i
 step owned by the website project. Google Drive remains the working collection. The public
 reader serves the mirrored files from the website, without Apps Script or Drive file IDs.
 
-### Diplodocus and Earl Douglass
+### Correspondence Explorer
 
-[Browse the correspondence archives](https://ericlaslo.com/birds/letter-reader/diplodocus-and-earl-douglass/).
+[Browse the correspondence archives](https://ericlaslo.com/birds/correspondence/).
 See the [CMU transcription guide](cmu/README.md) for Gemini processing and source attribution.
-The independent catalogue uses the same stable letter URLs and includes the original CMU
+The Explorer uses `correspondence/?letter=<id>` and includes the original CMU
 collection, item and page citations. Its manifest points to one compact browsing list per
 collection. Each document has a content-addressed JSON file for its ordered scans, reading,
 annotations, and connections. Full-text search fetches only the term-prefix shards it needs.
@@ -130,7 +133,7 @@ letter. The reader shows the full summary once above the scan and transcription 
 **Letter details** or **Record details** at the end of the record for the same summary, sources,
 and the optional citation. **Copy link** copies the stable record URL. **Licensing & attribution**
 appears in the footer. [Reader layout handoff](cmu/reader-layout.md)
-The shared letter route reports CMU record views to GoatCounter under fixed collection paths.
+The Explorer reports record views to GoatCounter under fixed collection paths.
 Search terms, names, and individual record IDs stay out of those analytics hits.
 
 Use the saved CMU release workflow after reviewing a new round of these transcriptions. It merges
@@ -145,7 +148,8 @@ To publish interface changes to the existing CMU reader while transcription is i
 .\scripts\Publish-CmuBatch.ps1 -PublishLayout
 ```
 
-This stages the layout files in a temporary directory and uploads the scripts, styles and
+This reads the current Explorer sources here and the website checkout’s folder reader
+templates and analytics. It stages the layout files in a temporary directory and uploads the scripts, styles and
 favicon before the entry pages. It also publishes the editorial copy included in
 the viewer. It uses the saved website publisher login and works independently of the
 transcription export and batch release plan.
@@ -180,12 +184,11 @@ the newer release and prepare again. A regular release also requires its working
 The website receives the changed JSON
 and any new scans before the manifest references them. Existing JPEGs are reused. A corrected
 transcription updates its record, the affected browse list, and the changed search shards.
-The first reader release checks the two homepage links and adds a standalone entry if both are absent.
+The publisher checks the existing homepage collection links. The website checkout maintains the permanent homepage entries.
 If the upload finished but verification was interrupted, run `.\scripts\Publish-CmuBatch.ps1 -Verify`.
 
-Additional CMU collections use the same manifest, browse shards and stable record URLs. Once
-Andrew Carnegie is ready, include it in regular preparation with
-`Publish-CmuBatch.ps1 -IncludeCollection carnegie`. Keep its source inventory and Drive
+Additional collections use the same manifest, browse lists and stable record URLs.
+The verified baseline already includes Andrew Carnegie. Keep its source inventory and Drive
 receipts alongside the earlier batch. [Andrew Carnegie intake and handoff](cmu/andrew-carnegie.md)
 
 ## Publication errors and recovery

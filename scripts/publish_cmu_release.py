@@ -22,22 +22,23 @@ from correspondence.storage import Store, atomic_bytes, lock
 from scripts.cmu_collections import COLLECTIONS, LEGACY_COLLECTIONS, catalogue_dates, source_manifest
 from scripts.cmu_publication import build as build_archive
 from scripts.cmu_publication import json_bytes, published_reading_ids, verify_staged_export
-from scripts.cmu_reader import homepage_entry, reader_analytics, reader_index, reader_script
+from scripts.cmu_reader import DIRECTORY, LETTERS, homepage_entry, reader_analytics, reader_index, reader_script
 
 from batch import all_records, filename_stem, item_pages, public_basis
 from collect import json_write
-from publish_pilot import BATCH, DRIVE, READER, WEBSITE, attribution, read
+from publish_pilot import DRIVE, WEBSITE, attribution, read
 
 
 SITE = WORK / 'batch-site'
 WORKING_EXPORT = WORK.parent / 'full-exports' / 'viewer.json'
 FROZEN_EXPORT = WORK / 'publication-viewer-snapshot.json'
 UPLOAD_PLAN = WORK / 'batch-website-upload.json'
-SUBPAGE = 'letter-reader/diplodocus-and-earl-douglass'
+SUBPAGE = DIRECTORY
 SUBPAGE_FILES = tuple(f'{SUBPAGE}/{name}' for name in (
     'index.html', 'catalogue.css', 'catalogue.js', 'archive-data.js', 'favicon.svg'))
 SUBPAGE_SOURCE = PROJECT / 'website' / SUBPAGE
-READER_INDEX = 'letter-reader/index.html'
+READER = f'{LETTERS}/reader.js'
+READER_INDEX = f'{LETTERS}/index.html'
 ANALYTICS = SUBPAGE + '/analytics.js'
 LAYOUT_FILES = (*SUBPAGE_FILES, READER, READER_INDEX, ANALYTICS)
 ENTRY_FILES = (SUBPAGE + '/index.html', READER_INDEX)
@@ -124,14 +125,15 @@ def published_collections(baseline):
 def stage_layout(reader, site, collection_keys=None, in_progress=()):
     if collection_keys is None:
         collection_keys = published_collections(read(ARCHIVE_BASELINE) if ARCHIVE_BASELINE.exists() else {})
-    baseline = (WORK / 'public-site' / READER).read_text(encoding='utf-8')
+    dist = WEBSITE / 'dist'
+    baseline = (dist / READER).read_text(encoding='utf-8')
     reader.write_changed(site / READER, reader_script(baseline).encode('utf-8'))
     for name in SUBPAGE_FILES:
         reader.write_changed(site / name, (SUBPAGE_SOURCE / Path(name).name).read_bytes())
-    index = (WORK / 'source' / 'live-reader-index-before.html').read_text(encoding='utf-8')
+    index = (dist / READER_INDEX).read_text(encoding='utf-8')
     reader.write_changed(site / READER_INDEX, reader_index(index, collection_keys, in_progress).encode('utf-8'))
-    analytics = subprocess.check_output(['git', '-C', str(WEBSITE), 'show', 'HEAD:dist/assets/analytics.js'])
-    reader.write_changed(site / ANALYTICS, reader_analytics(analytics.decode('utf-8')).encode('utf-8'))
+    analytics = (dist / 'assets/analytics.js').read_text(encoding='utf-8')
+    reader.write_changed(site / ANALYTICS, reader_analytics(analytics).encode('utf-8'))
 
 
 def publisher_connection(publisher):
@@ -477,6 +479,8 @@ def publication_plan(publisher, latest):
 
 
 def release(publisher, args):
+    if publisher.CATALOGUE != f'{LETTERS}/catalogue.json':
+        raise ValueError('Update the website publisher to the current correspondence paths before staging or publishing.')
     if args.action == 'prepare':
         if args.scan_only:
             prepare_scans(publisher, args.include_collection)
@@ -527,7 +531,7 @@ def release(publisher, args):
         if args.action == 'publish':
             import requests
             if plan['catalogue']:
-                live_response = requests.get('https://ericlaslo.com/birds/letter-reader/catalogue.json',
+                live_response = requests.get('https://ericlaslo.com/birds/' + publisher.CATALOGUE,
                                              headers={'Cache-Control': 'no-cache'}, timeout=20)
                 live_response.raise_for_status()
                 if sha256(live_response.content).hexdigest() not in {plan['baseline_sha256'], plan['files_sha256'][publisher.CATALOGUE]}:

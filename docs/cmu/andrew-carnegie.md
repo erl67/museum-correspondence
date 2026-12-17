@@ -71,6 +71,6 @@ context and the public label are defined in [the CMU collection configuration](.
 
 After transcription and review, `Publish-CmuBatch.ps1 -IncludeCollection carnegie` prepares the
 combined release for inspection. It uses the same record and term shards, ordered media and
-stable `/letter/<id>` links. The Andrew Carnegie filter uses `?collection=carnegie` on the existing
-CMU catalogue URL. Follow the separate [website release workflow](../outputs.md#diplodocus-and-earl-douglass)
+stable `correspondence/?letter=<id>` links. The Andrew Carnegie filter uses `?collection=carnegie` on the existing
+CMU catalogue URL. Follow the separate [website release workflow](../outputs.md#correspondence-explorer)
 when the combined release is ready.

@@ -12,8 +12,11 @@ remain separate.
 
 The Python command line processes the working collection on Google Drive. The public website
 serves mirrored copies of the scans and transcription outputs. The former Google Apps Script
-viewer is retained as a reference. The correspondence reader also links to the
-[CMU Libraries Correspondence Archive](#cmu-libraries-correspondence-archive).
+viewer is retained as a reference. Explore the collections on
+[ericlaslo.com](https://ericlaslo.com/birds/correspondence/) or [cmbirds.org](https://cmbirds.org/correspondence/).
+The [original letter folders](https://ericlaslo.com/birds/correspondence/letters/) keep their separate reader.
+See the [Bird Projects handoff](docs/bird-projects-handoff.md) for links, redirects and publisher responsibilities.
+
 The current `test/inputs` contains 25 tracked JPEGs
 in two correspondent folders, forming eight provisional letters with 2, 4, 2, 4, 2, 7, 3,
 and 1 ordered pages. The original six scans remain byte-identical after their external move
@@ -27,7 +30,7 @@ fixtures, not verified reference transcriptions, and do not establish confirmed 
 | Transcribe CMU archive material or inspect its Gemini prompt | [CMU archive transcription guide](docs/cmu/README.md) |
 | Check Andrew Carnegie catalogue coverage and local staging | [Andrew Carnegie intake](docs/cmu/andrew-carnegie.md) |
 | Maintain the Correspondence Explorer and Page Pairs reader | [Reader layout handoff](docs/cmu/reader-layout.md) |
-| Prepare and publish the latest saved CMU transcriptions | [CMU publication workflow](docs/outputs.md#diplodocus-and-earl-douglass) |
+| Prepare and publish the latest saved CMU transcriptions | [CMU publication workflow](docs/outputs.md#correspondence-explorer) |
 | Add a newly scanned correspondent folder | [Add a batch to the existing collection](docs/drive-transcription.md#add-a-new-folder-to-the-existing-collection) |
 | Reread one letter or a selected set | [Rerunning letters](docs/rerunning.md) |
 | Supply recognition notes for an individual writer | [Handwriting recognition and writer profiles](docs/handwriting.md) |
@@ -90,8 +93,8 @@ for configuration, retries, and where to find the exact prompt from a past attem
 Use `-Collection carnegie` to select the Andrew Carnegie intake after it joins the working inventory.
 The [intake guide](docs/cmu/andrew-carnegie.md) covers staging and the handoff to the shared queue.
 
-Read the [CMU archive](https://ericlaslo.com/birds/letter-reader/diplodocus-and-earl-douglass/) or
-see the [website release workflow](docs/outputs.md#diplodocus-and-earl-douglass).
+Read the [CMU archive](https://ericlaslo.com/birds/correspondence/) or
+see the [website release workflow](docs/outputs.md#correspondence-explorer).
 In Page Pairs, use **Text language** to switch to saved English when available.
 For readable pages in records with one non-English language, use **Google Translate**
 beside the transcription to open the original text in a new tab, including when a saved
@@ -299,9 +302,9 @@ unresolved. Shared subject matter alone does not establish a reply.
 
 ## Viewer and verification
 
-Read the public catalogue at **[ericlaslo.com/birds/letters](https://ericlaslo.com/birds/letters)**.
-Share individual letters as `https://ericlaslo.com/letter/<archival-id>` using the full `ltr_…` ID.
-For example, open the [November 5, 1903 letter](https://ericlaslo.com/letter/ltr_c96bfb206c5e5c608ec2f1416426d2e8).
+Use **Copy link** in the Explorer or **Copy letter link** in the original reader.
+The link keeps the visitor’s domain and the full archival ID. It omits search terms and filters.
+For example, open the [November 5, 1903 letter](https://ericlaslo.com/birds/correspondence/letters/?letter=ltr_c96bfb206c5e5c608ec2f1416426d2e8).
 
 `G:\My Drive\Correspondence` remains the main working directory for new scans, transcription,
 and generated working copies. The public website reads files mirrored to its own hosting.

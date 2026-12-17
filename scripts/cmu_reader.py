@@ -1,12 +1,14 @@
 """Prepare the site's shared letter route for CMU records."""
 
+import re
 from textwrap import dedent, indent
 
 from scripts.cmu_collections import COLLECTIONS, LEGACY_COLLECTIONS
 
 
-DIRECTORY = 'diplodocus-and-earl-douglass'
-ANALYTICS_PATH = f'/birds/letter-reader/{DIRECTORY}/'
+DIRECTORY = 'correspondence'
+LETTERS = f'{DIRECTORY}/letters'
+ANALYTICS_PATH = f'/birds/{DIRECTORY}/'
 
 
 def replace_once(text, original, replacement):
@@ -21,14 +23,14 @@ def reader_script(text):
         margin = min(len(line) - len(line.lstrip(' ')) for line in original.splitlines() if line.strip())
         text = replace_once(text, original, indent(dedent(replacement).strip('\n'), ' ' * margin))
 
-    change("const randomLetter = document.getElementById('random-letter');", f"""
+    change("const randomLetter = document.getElementById('random-letter');", """
     const randomLetter = document.getElementById('random-letter');
-    const archiveURL = new URL('./{DIRECTORY}/', readerURL);
+    const archiveURL = new URL('../', readerURL);
     let archiveRandomPool, currentArchiveId;
     """)
     change('function renderShareLink(parent, id) {', """
     function renderArchiveShareLink(parent, id) {
-      const address = new URL('/letter/' + encodeURIComponent(id), location.origin).href;
+      const address = new URL('?letter=' + encodeURIComponent(id), archiveURL).href;
       const button = element('button', null, parent, 'archive-share');
       button.type = 'button';
       button.title = 'Share record';
@@ -100,12 +102,11 @@ def reader_script(text):
       if (!archive && letter.sort_basis === 'filename hint') element('p', 'Filename hint · unverified', heading, 'field-note');
       renderNavigation(root, result.navigation, 'top', letter);
     """)
-    change("  element('p', letter.summary || 'No summary is available for this letter yet.', summary);\n  const archive = letter.archive_source;", """
+    change("  element('p', letter.summary || 'No summary is available for this letter yet.', summary);", r"""
       if (!archive || (letter.summary && letter.summary !== archive.title)) {
         element('p', letter.summary || 'No summary is available for this letter yet.', summary);
       }
-    """)
-    change("    const source = element('p', null, summary, 'muted');\n    element('a', archive.source + ' source record', source).href = archive.url;\n    source.append(document.createTextNode(' · Original repository ' + archive.repository));\n    element('p', archive.collection + ' · ' + archive.rights, summary, 'muted');", r"""
+      if (archive && /^https:\/\/digitalcollections\.library\.cmu\.edu\/node\/\d+$/.test(archive.url)) {
         const source = element('p', null, summary, 'archive-source muted');
         const scan = element('a', archive.source === 'POWER Library' ? 'POWER Library scan' : 'CMU Library Scan', source);
         scan.href = archive.url;
@@ -130,8 +131,9 @@ def reader_script(text):
         }
         if (archive.field_evidence) element('p', archive.field_evidence, summary);
         if (archive.context_link && /^https:\/\/ericlaslo\.com\/birds\/atlas\/\?layer=paleontology-[a-z]+&record=\d+$/.test(archive.context_link)) {
-          element('a', archive.context_label, element('p', null, summary)).href = archive.context_link;
+          element('a', archive.context_label, element('p', null, summary)).href = new URL('../../atlas/' + new URL(archive.context_link).search, readerURL);
         }
+      }
     """)
     change("  const columns = element('div', null, pair, 'page-columns');", """
       const scanOnly = letter.archive_source && !letter.pages.length;
@@ -221,7 +223,7 @@ def reader_script(text):
     change('    const position = folder.letters.findIndex(letter => letter.letter_id === id);',
            '    if (folder.archive_catalogue) continue;\n    const position = folder.letters.findIndex(letter => letter.letter_id === id);')
     change("    window.CMBirdsAnalytics?.record(document.getElementById('record'));", """
-        window.CMBirdsAnalytics?.page('/birds/letter-reader/');
+        window.CMBirdsAnalytics?.page('/birds/correspondence/letters/');
         window.CMBirdsAnalytics?.record(document.getElementById('record'));
     """)
     change("  document.getElementById('message').textContent = 'This letter is absent from the published catalogue.';", f"""
@@ -250,7 +252,7 @@ def reader_script(text):
             renderLetter({{...entry, letter: {{...entry.letter, display_title: row.display_title}},
               navigation: {{archive: true, collectionLabel: collections[row.collection], position: position + 1,
               total: records.length, previous: neighbor(records[position - 1]), next: neighbor(records[position + 1])}}}});
-            window.CMBirdsAnalytics?.page('{ANALYTICS_PATH}' + row.collection + '/');
+            // The Explorer counts archive views after the bookmark redirects.
             return;
           }}
         }} catch {{
@@ -289,7 +291,7 @@ def reader_script(text):
     change('  const letters = catalogue.folders.flatMap(folder => folder.letters);', """
       if (archiveRandomPool) {
         const row = CMUArchive.randomRecord(archiveRandomPool, currentArchiveId);
-        if (row) location.assign(new URL('/letter/' + row.id, location.origin));
+        if (row) location.assign(new URL('?letter=' + row.id, archiveURL));
         return;
       }
       const letters = catalogue.folders.filter(folder => !folder.archive_catalogue).flatMap(folder => folder.letters);
@@ -302,7 +304,7 @@ def reader_index(text, collection_keys=LEGACY_COLLECTIONS, in_progress=()):
     for key in collection_keys:
         name = COLLECTIONS[key]['title']
         label = COLLECTIONS[key]['label'] + ' archive'
-        url = f'./{DIRECTORY}/?collection={key}'
+        url = f'../?collection={key}'
         status = ' <span class="muted">· Scans available, transcription in progress</span>' if key in in_progress else ''
         folders.append(f'''        <details class="folder">
           <summary>{label} <span class="folder-count" data-archive-letter-count="{key}"></span>{status}</summary>
@@ -319,31 +321,29 @@ def reader_index(text, collection_keys=LEGACY_COLLECTIONS, in_progress=()):
                         f'{shortcuts}\n      </nav>')
     text = replace_once(text, '<a href="./">Museum correspondence transcriptions',
                         '<a id="reader-home" href="./">Museum correspondence transcriptions')
-    text = replace_once(text, '    </h1>\n  </header>',
-                        '    </h1>\n'
-                        f'    <a id="archive-reader-shortcut" href="./{DIRECTORY}/" '
-                        'data-analytics="navigation-correspondence">Correspondence archives</a>\n'
-                        '  </header>')
-    text = replace_once(text, '<script src="../assets/analytics.js?v=3" defer>',
-                        f'<script src="./{DIRECTORY}/analytics.js?v=1" defer>')
-    text = replace_once(text, '<script src="./reader.js?v=3" defer>',
-                        f'<script src="./{DIRECTORY}/archive-data.js?v=5" defer></script>\n'
-                        '  <script src="./reader.js?v=15" defer>')
-    return replace_once(text, '<link rel="stylesheet" href="../assets/birds.css">',
-                        '<link rel="stylesheet" href="../assets/birds.css">\n'
-                        f'  <link rel="stylesheet" href="./{DIRECTORY}/catalogue.css?v=17">')
+    text = replace_once(text, '<a href="../" data-analytics="navigation-correspondence">',
+                        '<a id="archive-reader-shortcut" href="../" data-analytics="navigation-correspondence">')
+    text, count = re.subn(r'<script src="\.\./\.\./assets/analytics\.js(?:\?v=\d+)?" defer>',
+                          '<script src="../analytics.js?v=2" defer>', text)
+    if count != 1:
+        raise ValueError('The website reader must load the shared analytics script exactly once.')
+    text = replace_once(text, '<script src="./reader.js?',
+                        '<script src="../archive-data.js?v=7" defer></script>\n  <script src="./reader.js?')
+    return replace_once(text, '<link rel="stylesheet" href="../../assets/birds.css">',
+                        '<link rel="stylesheet" href="../../assets/birds.css">\n'
+                        '  <link rel="stylesheet" href="../catalogue.css?v=22">')
 
 
 def reader_analytics(text):
     records = '\n'.join(f'    "{ANALYTICS_PATH}{key}/": "{config["label"]} archive record",'
                         for key, config in COLLECTIONS.items())
-    text = replace_once(text, '    "/birds/letter-reader/": "Museum correspondence",',
-                        '    "/birds/letter-reader/": "Museum correspondence",\n'
-                        f'    "{ANALYTICS_PATH}": "CMU Libraries Correspondence",\n{records}')
+    anchor = f'    "{ANALYTICS_PATH}": "Correspondence archives",'
+    text = replace_once(text, anchor, anchor + '\n' + records)
     return replace_once(text, '      page(here);',
                         '      const pendingLetter = reader === "correspondence" && (here.searchParams.has("letter") ||\n'
                         '        here.searchParams.get("folder") === "Diplodocus and Earl Douglass");\n'
-                        '      if (!pendingLetter) page(here);')
+                        f'      const directRecord = initial === "{ANALYTICS_PATH}" && here.searchParams.has("letter");\n'
+                        '      if (!pendingLetter && !directRecord) page(here);')
 
 
 def homepage_entry(text, collection_keys=LEGACY_COLLECTIONS, in_progress=()):
@@ -351,21 +351,21 @@ def homepage_entry(text, collection_keys=LEGACY_COLLECTIONS, in_progress=()):
     if 'carnegie' in in_progress and pending in text:
         return replace_once(text, pending,
                             f'<p class="pending"><a data-analytics="navigation-correspondence" '
-                            f'href="./letter-reader/{DIRECTORY}/?collection=carnegie">Andrew Carnegie</a>'
+                            f'href="./{DIRECTORY}/?collection=carnegie">Andrew Carnegie</a>'
                             ' <span>Scans available. Transcription in progress.</span></p>')
     links = {name for name in collection_keys
              if f'{DIRECTORY}/?collection={name}' in text}
     if len(links) == len(collection_keys):
         return text
-    if links == set(LEGACY_COLLECTIONS):
+    if set(LEGACY_COLLECTIONS) <= links:
         # The existing homepage may link to both archives from other project tiles.
         # Add the new collection in the shared reader navigation in that case.
         return text
     if links:
-        raise ValueError('The homepage has only one archive link. Reconcile that entry in the website project before publishing.')
+        raise ValueError('The homepage has incomplete archive links. Reconcile them in the website project before publishing.')
     anchor = '        <article aria-labelledby="letters-title">'
     buttons = '\n'.join(
-        f'            <a class="button" href="./letter-reader/{DIRECTORY}/?collection={key}">'
+        f'            <a class="button" href="./{DIRECTORY}/?collection={key}">'
         f'{COLLECTIONS[key]["label"]} archive</a>' for key in collection_keys)
     tile = f'''        <article aria-labelledby="cmu-archives-title">
           <h2 id="cmu-archives-title">Correspondence archives</h2>

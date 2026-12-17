@@ -6,8 +6,8 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 
-const directory = path.join(__dirname, '../website/letter-reader/diplodocus-and-earl-douglass');
-const location = new URL('https://example.test/birds/letter-reader/diplodocus-and-earl-douglass/');
+const directory = path.join(__dirname, '../website/correspondence');
+const location = new URL('https://example.test/birds/correspondence/');
 const context = vm.createContext({URL, URLSearchParams, location, document: {currentScript: {src: new URL('archive-data.js', location)}}});
 vm.runInContext(fs.readFileSync(path.join(directory, 'archive-data.js'), 'utf8'), context);
 vm.runInContext(fs.readFileSync(path.join(directory, 'catalogue.js'), 'utf8').replace(/start\(\);\s*$/, ''), context);
@@ -20,6 +20,39 @@ const multilingual = catalogueEntry({
 const missing = catalogueEntry({collection: 'douglass', date: '1909', genre: 'Maps', node: 87142, scans: 1});
 const defaults = {collection: ['diplodocus', 'douglass'], sender: 'all', recipient: 'all', year: 'all',
   period: 'all', type: 'all', language: 'all'};
+
+test('copied links keep the current site and only the archival ID', () => {
+  const id = 'ltr_' + 'a'.repeat(32);
+  for (const base of ['https://ericlaslo.com/birds/', 'https://cmbirds.org/']) {
+    const root = base + 'correspondence/';
+    context.location = new URL(root + 'index.html?q=private&collection=carnegie#record');
+    assert.equal(context.recordLink(id), root + '?letter=' + id);
+    assert.equal(context.recordLink(id, './letters/'), root + 'letters/?letter=' + id);
+  }
+  context.location = location;
+});
+
+test('an old arbitrary-ID bookmark only leaves the folder reader for a published archive ID', async () => {
+  const id = 'ltr_' + 'a'.repeat(32);
+  for (const base of ['https://ericlaslo.com/birds/', 'https://cmbirds.org/']) {
+    for (const published of [false, true]) {
+      const root = base + 'correspondence/';
+      const suffix = '?letter=' + id + '&collection=douglass#record';
+      const location = new URL(root + 'letters/' + suffix);
+      const redirects = [];
+      location.replace = url => redirects.push(url.href);
+      const file = 'data/list-' + '1'.repeat(64) + '.json';
+      const fixture = new Map([[root + 'manifest.json', {version: 1, indexes: {douglass: file}, records: 1}],
+        [root + file, [{id: published ? id : 'other'}]]]);
+      const env = {URL, URLSearchParams, location, window: {},
+        document: {currentScript: {src: root + 'archive-data.js'}, getElementById: () => ({})},
+        fetch: async url => ({ok: fixture.has(url.href), json: async () => fixture.get(url.href)})};
+      vm.runInNewContext(fs.readFileSync(path.join(directory, 'archive-data.js'), 'utf8'), env);
+      await new Promise(resolve => setImmediate(resolve));
+      assert.deepEqual(redirects, published ? [root + suffix] : []);
+    }
+  }
+});
 
 test('language choices are alphabetical and no language is required by default', () => {
   assert.deepEqual(Array.from(languageOptions([multilingual, missing]), option => Array.from(option)), [

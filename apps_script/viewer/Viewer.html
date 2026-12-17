@@ -119,7 +119,7 @@
   <aside class="deprecation-notice" aria-label="Viewer deprecation notice">
     <p><strong>The Google Apps Script version of the Correspondence Viewer is deprecated.</strong></p>
     <p>The new reader shows the same catalogue records, transcriptions, and scans and loads much faster.</p>
-    <a href="https://ericlaslo.com/birds/letter-reader/" target="_top">Open the new Letter Reader &rarr;</a>
+    <a href="https://ericlaslo.com/birds/correspondence/letters/" target="_top">Open the new Letter Reader &rarr;</a>
   </aside>
   <p id="initial-error" role="alert"><?= error ?></p>
   <p id="message" role="status" aria-live="polite"></p>
@@ -147,7 +147,7 @@
   </footer>
   <script>
     'use strict';
-    const PUBLIC_LETTER_BASE_URL = 'https://ericlaslo.com/letter/';
+    const PUBLIC_LETTER_BASE_URL = 'https://ericlaslo.com/birds/correspondence/letters/?letter=';
     function element(tag, text, parent, className) {
       const node = document.createElement(tag);
       if (text !== undefined && text !== null) node.textContent = String(text);

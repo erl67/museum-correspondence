@@ -864,7 +864,7 @@ test('public letters offer a short share link in the details and allow manual co
   const id = 'ltr_c96bfb206c5e5c608ec2f1416426d2e8';
   bundle.letters[0].letter_id = id;
   const publicReader = context(bundle, { publicMode: true });
-  const url = 'https://ericlaslo.com/letter/' + id;
+  const url = 'https://ericlaslo.com/birds/correspondence/letters/?letter=' + id;
   const f = frontend();
   f.sandbox.renderLetter(publicReader.sandbox.loadLetter(id));
   const details = f.ids.record.children.find(node => node.className === 'panel');
