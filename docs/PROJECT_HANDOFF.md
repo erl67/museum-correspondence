@@ -46,8 +46,8 @@ preview while the earlier CMU records are processing. The existing website path 
 letter URLs serve all CMU collections. The staged browse manifest supplies the collection
 choices. Regular release preparation adds a reconciled collection with `-IncludeCollection`
 and uses its prepared source inventory to check expected pages. The scan-only release uses the
-verified public baseline and the Carnegie scan receipts, with source links for records that carry
-an explicit copyright flag and their matching copies.
+verified public baseline and the Carnegie scan receipts. The intake guide records the source
+rights, approved POWER Library scans and corrected Loeb attribution.
 
 ### Public website mirror — 2026-12-17
 
@@ -57,7 +57,14 @@ Shufeldt folders. Both use the same relative paths from [cmbirds.org](https://cm
 Read the [Bird Projects handoff](bird-projects-handoff.md) before changing URLs, release
 ownership, analytics or hosting rules. The live move preserved the release manifest,
 the folder catalogue, original scans and IDs. Both domains were checked in a browser.
-The former directory remains on hosting for the grace period.
+The owner removed the former hosted directory. Both sets of redirects were retested.
+The version 2 [archive data release](cmu/archive-data.md) uses content-addressed
+record groups, prepared first pages and ID, filter and text indexes. It preserves
+the published export, including the original letter catalogue and all page references.
+Use the current website publisher and this checkout together. Data preparation
+requires Node.js. A verified publication can retire superseded data after seven days.
+Only generated archive JSON is eligible. The transcriber and its durable export
+continue to work independently of the public storage format.
 
 The website hosts mirrored files. Google Drive and the Apps Script viewer have been superseded for public reading.
 `G:\My Drive\Correspondence` remains the main working collection for adding scans, running

@@ -1,15 +1,18 @@
 'use strict';
 
 const CMUArchive = (() => {
-  const root = new URL('./', document.currentScript.src);
+  const root = typeof document === 'undefined' ? null : new URL('./', document.currentScript.src);
   const cached = new Map();
-  let index;
+  const limit = 96;
+  const bucket = text => Array.from(text).reduce((n,c) => (n*31+c.codePointAt(0)) & 255, 0)
+    .toString(16).padStart(2,'0');
 
   function json(path, stable = false) {
-    if (!stable && !/^data\/(list|record|terms)-[a-f0-9]{64}\.json$/.test(path)) {
+    if (!stable && !/^data\/([a-f0-9]{2})\/(?:browse|route|pack|terms|match|filters|directory|choices|first)-\1[a-f0-9]{62}\.json$/.test(path)) {
       throw new Error('Invalid archive asset');
     }
     if (!cached.has(path)) {
+      if (cached.size >= limit) cached.delete(cached.keys().next().value);
       cached.set(path, fetch(new URL(path, root), {cache: stable ? 'no-cache' : 'force-cache'})
         .then(response => {
           if (!response.ok) throw new Error('Archive data unavailable');
@@ -20,27 +23,44 @@ const CMUArchive = (() => {
     return cached.get(path);
   }
 
-  async function manifest() {
-    const data = await json('manifest.json', true);
-    if (data.version !== 1 || !data.indexes || !Object.keys(data.indexes).length) {
-      throw new Error('Invalid archive manifest');
+  // Keep one manifest and directory for this tab, even as the bounded data cache evicts pages.
+  let release, directoryPromise;
+  function manifest() {
+    return release ??= json('manifest.json', true).then(data => {
+      if (data.version !== 2 || !data.directory || !data.collections) throw new Error('Invalid archive manifest');
+      return data;
+    }).catch(error => { release = null; throw error; });
+  }
+
+  function directory() {
+    return directoryPromise ??= manifest().then(m => json(m.directory))
+      .catch(error => { directoryPromise = null; throw error; });
+  }
+
+  async function locate(id) {
+    if (!/^ltr_[a-f0-9]{32}$/.test(id)) return null;
+    const path = (await directory()).route[id.slice(4,6)];
+    return path ? (await json(path))[id] ?? null : null;
+  }
+
+  async function rows(numbers) {
+    const table = await directory();
+    const pages = new Map();
+    for (const n of numbers) {
+      const page = Math.floor(n/table.size);
+      if (!pages.has(page)) pages.set(page, json(table.browse[page]));
     }
+    return Promise.all(numbers.map(async n => {
+      const row = (await pages.get(Math.floor(n/table.size)))[n % table.size];
+      if (!row) throw new Error('Missing browse row');
+      return row;
+    }));
+  }
+
+  async function read(row) {
+    const data = (await json(row.file))[row.id];
+    if (data?.letter?.letter_id !== row.id) throw new Error('Archive record identifier mismatch');
     return data;
-  }
-
-  async function collections() {
-    const data = await manifest();
-    const labels = data.collections || {diplodocus: 'Diplodocus', douglass: 'Earl Douglass'};
-    const keys = [...Object.keys(labels), ...Object.keys(data.indexes).filter(key => !Object.hasOwn(labels, key))]
-      .filter(key => Object.hasOwn(data.indexes, key));
-    return Object.fromEntries(keys.map(key => [key, Object.hasOwn(labels, key) ? labels[key] : key]));
-  }
-
-  async function records() {
-    const data = await manifest();
-    if (!index) index = (await Promise.all(Object.values(data.indexes).map(path => json(path)))).flat();
-    if (index.length !== data.records) throw new Error('Incomplete archive index');
-    return index;
   }
 
   function plain(text) {
@@ -66,50 +86,39 @@ const CMUArchive = (() => {
     return 'other';
   }
 
-  function pageLabel(count, hasText) {
-    return `${count} ${count === 1 ? 'page' : 'pages'}${hasText ? ' + transcript' : ''}`;
-  }
-
-  async function postings(terms) {
-    if (!terms.length) return new Map();
-    const data = await manifest();
-    const hits = await Promise.all(terms.map(async term => {
-      const key = Array.from(term).slice(0, 2).join('');
-      const path = key.length >= 2 && Object.hasOwn(data.terms, key) && data.terms[key];
-      if (!path) return [term, new Set()];
-      const vocabulary = await json(path);
-      const nodes = Object.entries(vocabulary).flatMap(([word, records]) => word.startsWith(term) ? records : []);
-      return [term, new Set(nodes)];
+  async function postings(word, scope) {
+    const table = await directory();
+    const chars = Array.from(word);
+    const grams = chars.length <= 3 ? [word] : [...new Set(chars.slice(2).map((_,i)=>chars.slice(i,i+3).join('')))];
+    const bit = 1 << table.scopes.indexOf(scope);
+    const lists = await Promise.all(grams.map(async gram => {
+      const path = table.match[bucket(gram)];
+      return path ? (await json(path))[gram] || [] : [];
     }));
-    return new Map(hits);
+    lists.sort((a,b)=>a.length-b.length);
+    const candidates = new Set(lists[0].filter(v=>v & bit).map(v=>Math.floor(v/64)));
+    for (const list of lists.slice(1)) {
+      if (!candidates.size) break;
+      const keep = new Set();
+      for (const v of list) if (v & bit && candidates.has(Math.floor(v/64))) keep.add(Math.floor(v/64));
+      for (const n of candidates) if (!keep.has(n)) candidates.delete(n);
+    }
+    // A whole metadata word proves a hit without fetching a row to confirm its trigrams.
+    const hits = new Set();
+    const exact = chars.length > 3 && table.match[bucket(word)];
+    if (exact) for (const v of (await json(exact))[word] || []) {
+      if (v & bit) hits.add(Math.floor(v/64));
+    }
+    if (chars.length >= 2 && ['all','text','places'].includes(scope)) {
+      const path = table.terms[bucket(chars.slice(0,2).join(''))];
+      if (path) for (const [key, numbers] of Object.entries(await json(path))) {
+        if (key.startsWith(word)) for (const n of numbers) hits.add(n);
+      }
+    }
+    return {word, hits, candidates, exact:chars.length <= 3};
   }
 
-  async function read(row) {
-    const data = await json(row.file);
-    if (data.letter.letter_id !== row.id) throw new Error('Archive record identifier mismatch');
-    return data;
-  }
-
-  function randomRecord(rows, currentId) {
-    const pool = rows.filter(row => row.has_text && row.id !== currentId);
-    return pool[Math.floor(Math.random() * pool.length)];
-  }
-
-  return {collections, records, searchTerms, searchable, documentGroup, pageLabel, postings, read, randomRecord};
+  return {manifest, directory, json, locate, rows, searchTerms, searchable, documentGroup, postings, read};
 })();
 
-// Historical record bookmarks first reach the folder reader. Only route IDs
-// present in the published archive. Other readers and folder shortcuts stay put.
-if (typeof window !== 'undefined' && document.getElementById('reader-home')) {
-  const destination = new URL('./', document.currentScript.src);
-  const id = new URLSearchParams(location.search).get('letter');
-  if (/^ltr_[a-f0-9]{32}$/.test(id) && destination.pathname !== location.pathname) {
-    CMUArchive.records().then(rows => {
-      if (rows.some(row => row.id === id)) {
-        destination.search = location.search;
-        destination.hash = location.hash;
-        location.replace(destination);
-      }
-    }).catch(() => { /* The existing reader handles unavailable catalogues. */ });
-  }
-}
+if (typeof module === 'object' && module.exports) module.exports = CMUArchive;

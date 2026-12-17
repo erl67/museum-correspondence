@@ -43,6 +43,28 @@ CATALOGUE_DATE_CORRECTIONS = {
     'PowerLibrary_3NF8rrfVDh1lAS1eehlZ9XpZuGD': ('14 April 1911', '1911-04-14'),
 }
 
+# The August 1, 4 and 7, 1906 letters identify Loeb as Secretary to the President.
+# The three POWER Library records reproduce those signed pages.
+LOEB_PRESIDENTIAL_RECORDS = frozenset({
+    '86542', '86544', '86546',
+    '3NF92OXOvz8dildQ449vxWZUEuR', '3NF92Q2J7Kvjcid5clUZvg9SEDG', '3NF92SSZ4N0LRgaQJaJAQD1A5Ax',
+})
+LOEB_CREATOR_CORRECTION = (
+    'William Loeb Jr. (1866–1937) wrote this letter as secretary to President Theodore Roosevelt. '
+    'The original catalogue lists William Loeb (1905–1981).'
+)
+
+
+def carnegie_release_clearance(item):
+    if item['collection'] != 'carnegie':
+        return None
+    if str(item['node']) in LOEB_PRESIDENTIAL_RECORDS:
+        return 'The project owner confirmed the catalogue error and approved display of the official correspondence.'
+    url = (item.get('reuse') or {}).get('url') or ''
+    if item.get('digital_source') == 'POWER Library' and '/vocab/CNE/' in url:
+        return 'The project owner approved display of POWER Library scans marked Copyright Not Evaluated.'
+    return None
+
 
 def catalogue_dates(item):
     """Return display dates and an ISO date when the source date was corrected."""

@@ -10,9 +10,9 @@ const directory = path.join(__dirname, '../website/correspondence');
 const location = new URL('https://example.test/birds/correspondence/');
 const context = vm.createContext({URL, URLSearchParams, location, document: {currentScript: {src: new URL('archive-data.js', location)}}});
 vm.runInContext(fs.readFileSync(path.join(directory, 'archive-data.js'), 'utf8'), context);
-vm.runInContext(fs.readFileSync(path.join(directory, 'catalogue.js'), 'utf8').replace(/start\(\);\s*$/, ''), context);
+vm.runInContext(fs.readFileSync(path.join(directory, 'catalogue.js'), 'utf8').replace(/start\(\);\s*$/, '{}'), context);
 
-const {catalogueEntry, googleTranslatePage, languageOptions, matches, pageLink, recordSummary} = context;
+const {catalogueEntry, googleTranslatePage, languageOptions, filtered, pageLink, recordSummary} = context;
 const multilingual = catalogueEntry({
   collection: 'douglass', sender: 'Earl Douglass', recipient: 'W.J. Holland', date: '6 April 1909',
   genre: 'correspondence', node: 87226, scans: 3, has_text: true, languages: ['Spanish', 'English'],
@@ -32,49 +32,52 @@ test('copied links keep the current site and only the archival ID', () => {
   context.location = location;
 });
 
-test('an old arbitrary-ID bookmark only leaves the folder reader for a published archive ID', async () => {
+test('ID lookup requests one route and never needs the filter table or full catalogue', async () => {
   const id = 'ltr_' + 'a'.repeat(32);
-  for (const base of ['https://ericlaslo.com/birds/', 'https://cmbirds.org/']) {
-    for (const published of [false, true]) {
-      const root = base + 'correspondence/';
-      const suffix = '?letter=' + id + '&collection=douglass#record';
-      const location = new URL(root + 'letters/' + suffix);
-      const redirects = [];
-      location.replace = url => redirects.push(url.href);
-      const file = 'data/list-' + '1'.repeat(64) + '.json';
-      const fixture = new Map([[root + 'manifest.json', {version: 1, indexes: {douglass: file}, records: 1}],
-        [root + file, [{id: published ? id : 'other'}]]]);
-      const env = {URL, URLSearchParams, location, window: {},
-        document: {currentScript: {src: root + 'archive-data.js'}, getElementById: () => ({})},
-        fetch: async url => ({ok: fixture.has(url.href), json: async () => fixture.get(url.href)})};
-      vm.runInNewContext(fs.readFileSync(path.join(directory, 'archive-data.js'), 'utf8'), env);
-      await new Promise(resolve => setImmediate(resolve));
-      assert.deepEqual(redirects, published ? [root + suffix] : []);
-    }
-  }
+  const file = kind => 'data/ab/' + kind + '-ab' + '1'.repeat(62) + '.json';
+  const fixture = new Map([['manifest.json', {version:2, collections:{test:'Test'}, directory:file('directory')}],
+    [file('directory'), {route:{aa:file('route')},size:64,browse:[null,file('browse')]}],
+    [file('route'), {[id]:[64,63,65]}], [file('browse'), [{id,file:file('pack')}]],
+    [file('pack'), {[id]:{letter:{letter_id:id}}}]]);
+  const requests=[];
+  const local = vm.createContext({URL,document:{currentScript:{src:new URL('archive-data.js',location)}},
+    fetch:async url=>{
+      const key=url.href.slice(location.href.length);
+      requests.push(key);
+      return {ok:fixture.has(key),json:async()=>fixture.get(key)};
+    }});
+  vm.runInContext(fs.readFileSync(path.join(directory,'archive-data.js'),'utf8'),local);
+  const api=vm.runInContext('CMUArchive',local);
+  assert.equal(await api.locate('invalid'),null);
+  assert.equal((await api.locate(id))[0],64);
+  assert.equal(await api.locate('ltr_'+'f'.repeat(32)),null);
+  assert.equal(requests.length,3);
+  const [row]=await api.rows([64]);
+  assert.equal((await api.read(row)).letter.letter_id,id);
+  assert.equal(requests.length,5);
+  assert.throws(()=>api.json('../manifest.json'),/Invalid archive asset/);
 });
 
 test('language choices are alphabetical and no language is required by default', () => {
   assert.deepEqual(Array.from(languageOptions([multilingual, missing]), option => Array.from(option)), [
     ['english', 'English'], ['spanish', 'Spanish'],
   ]);
-  for (const entry of [multilingual, missing]) assert(matches(entry, defaults, [], new Map()));
-  for (const language of ['english', 'spanish']) {
-    assert(matches(multilingual, {...defaults, language}, [], new Map()));
-    assert(!matches(missing, {...defaults, language}, [], new Map()));
-  }
+  assert.deepEqual(Array.from(missing.languages), []);
 });
 
-test('language combines with existing filters and survives pagination', () => {
-  const filters = {collection: ['douglass'], sender: 'earldouglass', recipient: 'wjholland',
-    year: '1909', period: 'all', type: 'letters', language: 'spanish', view: 'text', q: 'excavation'};
-  const postings = new Map([['excavation', new Set([87226])]]);
-  assert(matches(multilingual, filters, ['excavation'], postings));
-  assert(!matches(multilingual, {...filters, view: 'scans'}, ['excavation'], postings));
-  assert(!matches(multilingual, {...filters, year: '1900'}, ['excavation'], postings));
-  assert(!matches(multilingual, filters, ['excavation'], new Map()));
-  assert(!matches(multilingual, defaults, ['spanish'], new Map()));
-
+test('compact filters combine availability, language, people and year and survive pagination', () => {
+  const filters = {collection:['douglass'],sender:'earldouglass',recipient:'wjholland',
+    year:'1909',period:'all',type:'letters',language:'spanish',view:'text',q:'excavation',
+    order:'Featured',start:'all',end:'all'};
+  const index = {groups:['douglass'],types:['letters'],numbers:[[0,0,'1909',0,0,[0,1],3],[0,0,'1909',0,0,[],2]],
+    orders:{Featured:[0,1]}};
+  const choices = {sender:[['earldouglass']],recipient:[['wjholland']],language:[['spanish'],['english']]};
+  const check = extra=>filtered({...filters,...extra},index,choices,{});
+  assert.deepEqual(check({}),[0]);
+  assert.deepEqual(check({view:'scans'}),[]);
+  assert.deepEqual(check({year:'1900'}),[]);
+  assert.deepEqual(check({view:'all',language:'all'}),[0,1]);
+  assert.deepEqual(check({language:'english'}),[0]);
   const params = pageLink(filters, 2).searchParams;
   assert.equal(params.get('language'), 'spanish');
   assert.equal(params.get('view'), 'text');
@@ -112,16 +115,6 @@ test('long page text can be pasted in Google Translate without sending an oversi
   }
 });
 
-test('random records require a transcript and exclude the current record', () => {
-  const randomRecord = vm.runInContext('CMUArchive.randomRecord', context);
-  const scanOnly = {id: 'scan', has_text: false};
-  const transcribed = {id: 'transcribed', has_text: true};
-  const current = {id: 'current', has_text: true};
-  assert.equal(randomRecord([scanOnly, transcribed]), transcribed);
-  assert.equal(randomRecord([scanOnly, current, transcribed], current.id), transcribed);
-  assert.equal(randomRecord([scanOnly, transcribed], transcribed.id), undefined);
-});
-
 test('the full record summary replaces the browse preview and catalogue title', () => {
   const title = 'Correspondence -- Earl Douglass to W. J. Holland';
   const summary = 'The letter describes the progress of the excavation. '.repeat(9).trim();
@@ -138,30 +131,8 @@ test('the selected editorial summary takes precedence over the saved summary', (
   assert.equal(recordSummary(record, {summary: 'A summary in the record.'}), record.editorialSummary);
 });
 
-test('the shared catalogue reads collection labels and retains an explicit collection deep link', async () => {
-  const lists = {diplodocus: 'a', douglass: 'b', carnegie: 'c', additional: 'd'};
-  const manifest = {
-    version: 1, records: 4, terms: {},
-    collections: {diplodocus: 'Diplodocus', douglass: 'Earl Douglass', carnegie: 'Andrew Carnegie', additional: 'Example'},
-    indexes: Object.fromEntries(Object.entries(lists).map(([name, digit]) =>
-      [name, 'data/list-' + digit.repeat(64) + '.json'])),
-  };
-  const local = vm.createContext({
-    URL, location, document: {currentScript: {src: new URL('archive-data.js', location)}},
-    fetch: async url => ({
-      ok: true,
-      json: async () => url.pathname.endsWith('manifest.json') ? manifest :
-        [{collection: Object.keys(lists).find(key => url.pathname.endsWith(lists[key].repeat(64) + '.json'))}],
-    }),
-  });
-  vm.runInContext(fs.readFileSync(path.join(directory, 'archive-data.js'), 'utf8'), local);
-  vm.runInContext(fs.readFileSync(path.join(directory, 'catalogue.js'), 'utf8').replace(/start\(\);\s*$/, ''), local);
-  const labels = await vm.runInContext('CMUArchive.collections()', local);
-  const records = await vm.runInContext('CMUArchive.records()', local);
-  assert.equal(labels.carnegie, 'Andrew Carnegie');
-  assert.equal(labels.additional, 'Example');
-  assert.equal(records.length, 4);
-  assert(records.some(row => row.collection === 'carnegie'));
+test('an explicit collection deep link is preserved', () => {
+  const local = context;
   vm.runInContext('collectionKeys = ["diplodocus", "douglass", "carnegie", "additional"]', local);
   assert.equal(local.pageLink({...defaults, collection: ['carnegie']}, 2).searchParams.get('collection'), 'carnegie');
 });

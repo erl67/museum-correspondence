@@ -45,6 +45,42 @@ class ArchiveReleaseTests(unittest.TestCase):
                          files_sha256={self.manifest: self.digest},
                          export_sha256=sha256(export).hexdigest())
 
+    def test_source_links_require_a_verified_complete_copy(self):
+        manifest = self.release.SITE / 'intake.json'
+        mirrors = [
+            dict(cmu_node='86285', power_id='copy', all_pages_within_threshold=True,
+                 matching_page_positions=2),
+            dict(cmu_node='86285', power_id='approved-power', all_pages_within_threshold=True,
+                 matching_page_positions=2),
+            dict(cmu_node='86285', power_id='similar', all_pages_within_threshold=False,
+                 matching_page_positions=2),
+            dict(cmu_node='86285', power_id='partial', all_pages_within_threshold=True,
+                 matching_page_positions=1),
+        ]
+        manifest.with_name('candidate-document-mirrors.json').write_text(json.dumps(mirrors), encoding='utf-8')
+        items = [dict(node=node, collection='carnegie', pages=[{}] * pages) for node, pages in
+                 [('86285', 2), ('copy', 2), ('similar', 2), ('partial', 1), ('approved-power', 2), ('86544', 1)]]
+        items[0]['reuse'] = {'url': 'https://rightsstatements.org/vocab/InC/1.0/'}
+        items[-2].update(digital_source='POWER Library', reuse={'url': 'https://rightsstatements.org/vocab/CNE/1.0/'})
+        items[-1]['reuse'] = items[0]['reuse']
+
+        with patch.object(self.release, 'source_manifest', return_value=manifest):
+            self.assertEqual(self.release.source_links_only(items), {'86285', 'copy'})
+
+    def test_loeb_correction_keeps_institutional_creator_and_rights(self):
+        item = dict(node='86544', collection='carnegie', title='William Loeb, Jr. to Samuel H. Church',
+                    source_archive_id='loeb-id', catalogue_url='https://digitalcollections.library.cmu.edu/node/86544',
+                    filename_stem='Loeb-Church_19060804',
+                    metadata={'Creator': ['Loeb, William, 1905-1981'], 'Rights': ['In Copyright']},
+                    reuse={'url': 'https://rightsstatements.org/vocab/InC/1.0/'})
+
+        _, citation = self.release.archive_entry(item, 'loeb', {})
+
+        self.assertIn('1866–1937', citation['field_evidence'])
+        self.assertIn('Theodore Roosevelt', citation['field_evidence'])
+        self.assertEqual(citation['source_metadata'], item['metadata'])
+        self.assertEqual(citation['rights'], 'In Copyright')
+
     def test_current_layout_replaces_the_saved_layout_in_a_regular_release(self):
         self.check_current_layout(snapshot=False)
 

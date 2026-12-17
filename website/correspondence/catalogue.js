@@ -74,22 +74,26 @@ function personLabel(name) {
   return `${parts.slice(surname).join(' ')}, ${givenNames}${label.slice(subject.length)}`;
 }
 
-function matches(entry, filters, terms, postingLists) {
-  if (!filters.collection.includes(entry.collection)) return false;
-  for (const role of ['sender', 'recipient']) {
-    if (filters[role] !== 'all' && entry[role] !== filters[role]) return false;
-  }
-  if (filters.year !== 'all' && (entry.year || 'undated') !== filters.year) return false;
-  if (filters.type !== 'all' && entry.type !== filters.type) return false;
-  if (filters.language && filters.language !== 'all' && !entry.languages.includes(filters.language)) return false;
-  if (filters.view === 'scans' && (!entry.item.scans || entry.item.has_text)) return false;
-  if (filters.view === 'text' && (!entry.item.scans || !entry.item.has_text)) return false;
-  const year = Number(entry.year);
-  if (filters.period === 'wyoming' && !(year === 1899 || year === 1900)) return false;
-  if (filters.period === 'before' && !(year < 1899)) return false;
-  if (filters.period === 'after' && !(year > 1900)) return false;
-  if (filters.period === 'undated' && entry.year) return false;
-  return terms.every(term => entry.search.includes(term) || postingLists.get(term)?.has(entry.item.node));
+function filtered(s,index,choices,counts){
+ const {orders,numbers,groups,types}=index
+ const story=s.story?new Set(counts.stories[s.story]):null
+ const group=new Set(s.collection.map(k=>groups.indexOf(k)))
+ const sender=choices.sender.findIndex(([key])=>key===s.sender)
+ const recipient=choices.recipient.findIndex(([key])=>key===s.recipient)
+ const language=choices.language.findIndex(([key])=>key===s.language)
+ return orders[s.order].filter(n=>{
+  const [collection,type,year,from,to,languages,flags]=numbers[n]
+  if(story&&!story.has(n)||!group.has(collection))return false
+  if(s.sender!=='all'&&sender!==from||s.recipient!=='all'&&recipient!==to)return false
+  if(s.language!=='all'&&!languages.includes(language))return false
+  if(s.year!=='all'&&(year||'undated')!==s.year)return false
+  if(s.type==='telegrams'?!(flags&4):s.type!=='all'&&types[type]!==s.type)return false
+  if(s.view==='source'&&(flags&2)||s.view==='text'&&(flags&3)!==3||s.view==='scans'&&(flags&3)!==2)return false
+  if(s.start!=='all'&&year<s.start||s.end!=='all'&&(!year||year>s.end))return false
+  if(s.period==='undated'&&year||s.period==='before'&&(!year||year>='1899')||
+     s.period==='after'&&year<'1901'||s.period==='wyoming'&&year!=='1899'&&year!=='1900')return false
+  return true
+ })
 }
 
 function recordLink(id, directory = './') {
@@ -119,69 +123,6 @@ function recordSummary(record, letter) {
   return summary && summary !== title ? summary : record.summary;
 }
 
-
-async function start(){
- try{
-  const [labels,rows]=await Promise.all([CMUArchive.collections(),CMUArchive.records()])
-  collectionNames=labels
-  collectionKeys=Object.keys(labels)
-  await explorer(rows)
- }catch(error){
-  const el=document.getElementById('loading')
-  el.hidden=false
-  el.textContent='The archive could not be loaded. '
-  const retry=document.createElement('button')
-  retry.className='link'
-  retry.textContent='Reload'
-  retry.onclick=()=>location.reload()
-  el.append(retry)
-  console.error(error)
- }
-}
-async function explorer(rows){
-
-const $=s=>document.querySelector(s),$$=s=>Array.from(document.querySelectorAll(s))
-const icons={
- book:'M12 6q-4-3-10-2v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15',
- search:'M20.8 20.8l-5.1-5.1M18 10.4a7.6 7.6 0 1 1-15.2 0 7.6 7.6 0 1 1 15.2 0Z',
- filter:'M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10M7 4h4v4H7zM13 10h4v4h-4zM7 16h4v4H7z',
- dice:'M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2Z M7.2 7.2h.4M16.4 7.2h.4M12 12h.4M7.2 16.8h.4M16.4 16.8h.4',
- help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0Z M9 9a3 3 0 1 1 4.8 2.4q-1.8 1.1-1.8 2.6M12 17h.1',
- ext:'M14 4h6v6m-1-5L9.5 14.5M10 5H5q-1 0-1 1v13q0 1 1 1h13q1 0 1-1v-5',
- close:'M6 6l12 12M6 18L18 6',next:'M9 5l7 7-7 7',
- specimen:'M8 6H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h15a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-4M6 11h11M6 15h6M9 3h5v4H9z'
-}
-const I=(k,c='')=>`<svg aria-hidden="true" class="${c}" viewBox="0 0 24 24"><path d="${icons[k]}"/></svg>`
-$$('[data-i]').forEach(el=>el.outerHTML=I(el.dataset.i))
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
-const ext=(href,label,c='inline')=>`<a class="${c}" target="_blank" rel="noopener noreferrer" href="${esc(href)}">${label} ${I('ext')}</a>`
-function specimenLink(id){
- const r=specimenRef[id]
- const url=site+'atlas/?layer='+r.layer+'&record='+r.catalogue
- return `<a href="${esc(url)}" class="specLink" target="_blank" rel="noopener noreferrer" title="Open CM ${r.catalogue} in the Collection Atlas" aria-label="Open CM ${r.catalogue}, ${r.species}, in the Collection Atlas in a new tab">${highlight('CM '+r.catalogue)}${I('ext')}</a>`
-}
-const paper='https://npshistory.com/publications/dino/acm-v81n3-2013.pdf'
-const landPaper='https://oiccpress.com/gcr/article/download/2720/827/834'
-const book='https://pmc.ncbi.nlm.nih.gov/articles/PMC8793732/'
-const paths=[
- ['quarry','1909 – 1923','One skeleton, then a quarry','How one dinosaur led Douglass to an entire hillside of bones.','Douglass first thought a single dinosaur lay in the sandstone. Follow his changing interpretation through the letters, a sketch and his later report on the quarry.'],
- ['shipping','1899 – 1909','Moving Dippy','A railway bill, a steamship and 34 cases of plaster casts.','A railway receipt survives from the original expedition. A decade later, museum staff were calculating cargo space and replacing broken bones to get casts across the Atlantic.'],
- ['gifts','1904 – 1909','A dinosaur for Europe','Where would London, Paris and Berlin put their Diplodocus?','From fitting a tail into a London gallery to recasting bones for Bologna, trace the negotiations and practical work behind Carnegie’s gifts.'],
- ['claim','1912 – 1915','Who owns the quarry?','A land claim hinges on whether fossil bones count as minerals.','The museum tried to secure the land around the dig. Notice in a local newspaper, a request for a rehearing and a telegram to a lawyer trace the dispute.']
-]
-const options=(pairs)=>pairs.map(([v,k])=>`<option value="${esc(v)}">${esc(k)}</option>`).join('')
-
-Object.assign(icons,{
- back:'M20 12H4M11 5l-7 7 7 7',prev:'M15 5l-7 7 7 7',plus:'M5 12h14M12 5v14',minus:'M5 12h14',
- fit:'M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5 M8 8h8v8H8z',
- wide:'M3 5v14m18-14v14M7 12h10m-7-3-3 3 3 3m4 0 3-3-3-3',
- expand:'M14 4h6v6m0-6-7 7m-3 9H4v-6m0 6 7-7',
- copy:'M9 8h10q1 0 1 1v10q0 1-1 1H9q-1 0-1-1V9q0-1 1-1ZM4 15V5q0-1 1-1h10',
- info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 17v-6h-1m1-4h.1',
- lines:'M3 5h12M3 10h18M3 15h15M3 20h10',
- down:'M5 9l7 7 7-7',up:'M5 15l7-7 7 7',
- eye:'M2 12q10-16 20 0-10 16-20 0ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z'
-})
 
 const guides={
   "ltr_81d0d7a16b54587cbbd19c873c4b4ee0": {
@@ -352,15 +293,6 @@ const guides={
     ]
   }
 }
-// The public manifest owns the collection labels and membership. The hand-picked
-// story notes below are only used for IDs still present in the public indexes.
-const site=new URL('../',location.href).href
-
-const validID=id=>/^ltr_[a-f0-9]{32}$/.test(id)
-const safeURL=value=>{
- try{const u=new URL(value);return ['https:','http:'].includes(u.protocol)?u.href:''}catch{return ''}
-}
-const sourceUrl=r=>safeURL(r?.item.source_url)
 const firstID='ltr_e6abfe7c97f1541db58f9104715cca05'
 const secondID='ltr_1a6a4825ff055c2b9b6d97850df3d922'
 const specimenRef={
@@ -368,11 +300,6 @@ const specimenRef={
  ltr_bae1fa9fcda358ab8d834cd65086635e:{catalogue:'84',layer:'paleontology-types',species:'Diplodocus carnegii',label:'Excavation context'},
  ltr_ff1bfdcb9e925327953bf1ad59adcac4:{catalogue:'94',layer:'paleontology-axial',species:'Diplodocus carnegii',label:'Field season context'}
 }
-function spec1(r){
- const data=specimenRef[r.id]
- return data?`<div class="specRow">${I('specimen')} ${data.label} &nbsp;·&nbsp; ${specimenLink(r.id)}</div>`:''
-}
-const types={letters:'Letters and telegrams',telegrams:'Telegrams',reports:'Reports, field notes and lists',business:'Claims and financial records',visual:'Maps, drawings and photographs',print:'Clippings and publications',other:'Other records'}
 const typeName=entry=>{
  const genre=entry.item.genre||''
  if(/telegram/i.test(genre))return 'Telegram'
@@ -382,17 +309,11 @@ const typeName=entry=>{
  return ({letters:'Letter',reports:'Report or notes',business:'Financial record',visual:'Visual material',print:'Publication'})[entry.type]||genre||'Record'
 }
 const norm=s=>plainSearch(s).replace(/['’.]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
-const count=n=>n.toLocaleString('en-US')
-const fmt=(r,long=false)=>r.item.date?(long?r.item.date:r.item.date.replace(/[A-Za-z]{4,}/,s=>s.slice(0,3))):'Undated'
-function excerpt(s,length=355){
- const text=String(s||'').replace(/\s+/g,' ').trim()
- return text.length<=length?text:text.slice(0,length).replace(/\s+\S*$/,'')+'…'
-}
-function entryFor(row){
+function entryFor(row, labels=collectionNames){
  const entry=catalogueEntry(row),id=row.id,guide=guides[id]||{},spec=specimenRef[id]
  const from=guide.from||row.sender||'',to=guide.to||row.recipient||'',type=typeName(entry)
  const heading=from&&to?'':row.display_title||row.title||row.item_id||'Untitled record'
- const label=collectionNames[row.collection]
+ const label=labels[row.collection]
  const description=guide.summary||row.summary||row.evidence||''
  const context=[row.title?.split(' -- ')[0],row.series].filter((v,i,a)=>v&&v!==heading&&v!==label&&a.indexOf(v)===i)
  const fallback=context.length?context.join(' · '):row.holding||row.title||''
@@ -403,35 +324,134 @@ function entryFor(row){
  const fields=Object.fromEntries(Object.entries({...textFields,all}).map(([key,val])=>[key,norm(val)]))
  return {id,item:row,entry,fields,from,to,heading,type,summary:description||fallback,editorialSummary:guide.summary,fallback:!description,places,excerpt:quote,paths:guide.stories||[],collection:label,letter:entry.type==='letters'&&type!=='Telegram',date:row.date,sort:entry.sortDate,ref:row.holding||row.item_id||'',language:(row.languages||[]).join(', ')}
 }
-const items=rows.filter(row=>validID(row.id)).map(entryFor)
-const lookup=new Map(items.map(r=>[r.id,r]))
-const byId=id=>lookup.get(id)
 const featured=Object.keys(guides)
 const rank=r=>{const idx=featured.indexOf(r.id);return idx<0?(r.item.has_text?100:101):idx}
 const chronological=(a,b)=>a.sort.localeCompare(b.sort)||a.id.localeCompare(b.id)
-const stories=paths.filter(st=>items.some(r=>r.paths.includes(st[0])))
+
+async function start(){
+ try{
+  const manifest=await CMUArchive.manifest()
+  collectionNames=manifest.collections
+  collectionKeys=Object.keys(collectionNames)
+  await explorer(manifest)
+ }catch(error){
+  const el=document.getElementById('loading')
+  el.hidden=false
+  el.textContent='The archive could not be loaded. '
+  const retry=document.createElement('button')
+  retry.className='link'
+  retry.textContent='Reload'
+  retry.onclick=()=>location.reload()
+  el.append(retry)
+  console.error(error)
+ }
+}
+async function explorer(manifest){
+
+const $=s=>document.querySelector(s),$$=s=>Array.from(document.querySelectorAll(s))
+const icons={
+ book:'M12 6q-4-3-10-2v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15',
+ search:'M20.8 20.8l-5.1-5.1M18 10.4a7.6 7.6 0 1 1-15.2 0 7.6 7.6 0 1 1 15.2 0Z',
+ filter:'M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10M7 4h4v4H7zM13 10h4v4h-4zM7 16h4v4H7z',
+ dice:'M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2Z M7.2 7.2h.4M16.4 7.2h.4M12 12h.4M7.2 16.8h.4M16.4 16.8h.4',
+ help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0Z M9 9a3 3 0 1 1 4.8 2.4q-1.8 1.1-1.8 2.6M12 17h.1',
+ ext:'M14 4h6v6m-1-5L9.5 14.5M10 5H5q-1 0-1 1v13q0 1 1 1h13q1 0 1-1v-5',
+ close:'M6 6l12 12M6 18L18 6',next:'M9 5l7 7-7 7',
+ specimen:'M8 6H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h15a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-4M6 11h11M6 15h6M9 3h5v4H9z'
+}
+const I=(k,c='')=>`<svg aria-hidden="true" class="${c}" viewBox="0 0 24 24"><path d="${icons[k]}"/></svg>`
+$$('[data-i]').forEach(el=>el.outerHTML=I(el.dataset.i))
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const ext=(href,label,c='inline')=>`<a class="${c}" target="_blank" rel="noopener noreferrer" href="${esc(href)}">${label} ${I('ext')}</a>`
+function specimenLink(id){
+ const r=specimenRef[id]
+ const url=site+'atlas/?layer='+r.layer+'&record='+r.catalogue
+ return `<a href="${esc(url)}" class="specLink" target="_blank" rel="noopener noreferrer" title="Open CM ${r.catalogue} in the Collection Atlas" aria-label="Open CM ${r.catalogue}, ${r.species}, in the Collection Atlas in a new tab">${highlight('CM '+r.catalogue)}${I('ext')}</a>`
+}
+const paper='https://npshistory.com/publications/dino/acm-v81n3-2013.pdf'
+const landPaper='https://oiccpress.com/gcr/article/download/2720/827/834'
+const book='https://pmc.ncbi.nlm.nih.gov/articles/PMC8793732/'
+const paths=[
+ ['quarry','1909 – 1923','One skeleton, then a quarry','How one dinosaur led Douglass to an entire hillside of bones.','Douglass first thought a single dinosaur lay in the sandstone. Follow his changing interpretation through the letters, a sketch and his later report on the quarry.'],
+ ['shipping','1899 – 1909','Moving Dippy','A railway bill, a steamship and 34 cases of plaster casts.','A railway receipt survives from the original expedition. A decade later, museum staff were calculating cargo space and replacing broken bones to get casts across the Atlantic.'],
+ ['gifts','1904 – 1909','A dinosaur for Europe','Where would London, Paris and Berlin put their Diplodocus?','From fitting a tail into a London gallery to recasting bones for Bologna, trace the negotiations and practical work behind Carnegie’s gifts.'],
+ ['claim','1912 – 1915','Who owns the quarry?','A land claim hinges on whether fossil bones count as minerals.','The museum tried to secure the land around the dig. Notice in a local newspaper, a request for a rehearing and a telegram to a lawyer trace the dispute.']
+]
+const options=(pairs)=>pairs.map(([v,k])=>`<option value="${esc(v)}">${esc(k)}</option>`).join('')
+
+Object.assign(icons,{
+ back:'M20 12H4M11 5l-7 7 7 7',prev:'M15 5l-7 7 7 7',plus:'M5 12h14M12 5v14',minus:'M5 12h14',
+ fit:'M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5 M8 8h8v8H8z',
+ wide:'M3 5v14m18-14v14M7 12h10m-7-3-3 3 3 3m4 0 3-3-3-3',
+ expand:'M14 4h6v6m0-6-7 7m-3 9H4v-6m0 6 7-7',
+ copy:'M9 8h10q1 0 1 1v10q0 1-1 1H9q-1 0-1-1V9q0-1 1-1ZM4 15V5q0-1 1-1h10',
+ info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 17v-6h-1m1-4h.1',
+ lines:'M3 5h12M3 10h18M3 15h15M3 20h10',
+ down:'M5 9l7 7 7-7',up:'M5 15l7-7 7 7',
+ eye:'M2 12q10-16 20 0-10 16-20 0ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z'
+})
+
+// The public manifest owns the collection labels and membership. The hand-picked
+// story notes below are only used for IDs still present in the public indexes.
+const site=new URL('../',location.href).href
+
+const validID=id=>/^ltr_[a-f0-9]{32}$/.test(id)
+const safeURL=value=>{
+ try{const u=new URL(value);return ['https:','http:'].includes(u.protocol)?u.href:''}catch{return ''}
+}
+const sourceUrl=r=>safeURL(r?.item.source_url)
+function spec1(r){
+ const data=specimenRef[r.id]
+ return data?`<div class="specRow">${I('specimen')} ${data.label} &nbsp;·&nbsp; ${specimenLink(r.id)}</div>`:''
+}
+const types={letters:'Letters and telegrams',telegrams:'Telegrams',reports:'Reports, field notes and lists',business:'Claims and financial records',visual:'Maps, drawings and photographs',print:'Clippings and publications',other:'Other records'}
+const count=n=>n.toLocaleString('en-US')
+const fmt=(r,long=false)=>r.item.date?(long?r.item.date:r.item.date.replace(/[A-Za-z]{4,}/,s=>s.slice(0,3))):'Undated'
+function excerpt(s,length=355){
+ const text=String(s||'').replace(/\s+/g,' ').trim()
+ return text.length<=length?text:text.slice(0,length).replace(/\s+\S*$/,'')+'…'
+}
+const {counts}=manifest
+const lookup=new Map()
+const byId=id=>lookup.get(id)
+function remember(n,row){
+ const r=byId(row.id)
+ if(r)return r
+ const value={...entryFor(row),number:n}
+ lookup.set(row.id,value)
+ return value
+}
+async function loadRows(numbers){
+ const rows=await CMUArchive.rows(numbers)
+ return rows.map((row,i)=>remember(numbers[i],row))
+}
+async function loadId(id){
+ const saved=byId(id)
+ if(saved)return saved
+ const route=await CMUArchive.locate(id)
+ if(!route)return null
+ const [r]=await loadRows([route[0]])
+ if(r.id!==id)throw new Error('Record lookup mismatch')
+ return r
+}
+const stories=paths.filter(st=>counts.stories[st[0]]?.length)
 const scopes={all:'All fields',people:'People',places:'Place references',text:'Letter text',summary:'Summaries',specimen:'Specimens'}
 const filterKeys=[['sender','Sender','Any sender'],['recipient','Recipient','Any recipient'],['year','Year','Any year'],['language','Language','Any language'],['view','Availability','All records'],['period','Period','All dates'],['start','From year','Earliest'],['end','To year','Latest']]
-const optionLists={}
-const entries=items.map(r=>r.entry)
-for(const role of ['sender','recipient']){
- const found=new Map(entries.filter(e=>e[role]).map(e=>[e[role],personLabel(e.item[role])]))
- if(found.has('earldouglass'))found.set('earldouglass','Douglass, Earl')
- optionLists[role]=Array.from(found).sort((a,b)=>nameOrder.compare(a[1],b[1]))
-}
-const years=[...new Set(entries.map(e=>e.year).filter(Boolean))].sort().map(y=>[y,y])
-Object.assign(optionLists,{year:[...years,['undated','Undated']],language:languageOptions(entries),start:years,end:years,
+const choices=await CMUArchive.json(manifest.choices)
+const years=choices.years.map(y=>[y,y])
+const optionLists={sender:choices.sender,recipient:choices.recipient}
+Object.assign(optionLists,{year:[...years,['undated','Undated']],language:choices.language,start:years,end:years,
  view:[['text','With transcriptions'],['scans','Scans without text'],['source','Scans at source']],
  period:[['before','Before 1899'],['wyoming','1899–1900'],['after','1901 and later'],['undated','Undated']]})
 for(const key of filterKeys.map(([k])=>k))optionLists[key]=[['all',filterKeys.find(v=>v[0]===key)[2]],...optionLists[key]]
 $('#fields').innerHTML=filterKeys.map(([k,label])=>`<label>${label}<select id="${k}">${options(optionLists[k])}</select></label>`).join('')
 $('#docType').innerHTML=options([['all','All document types'],...Object.entries(types)])
 $('#tabs').innerHTML=[['','All collections'],...Object.entries(collectionNames)].map(([key,label])=>
- `<button data-group="${esc(key)}">${esc(label)}${key==='diplodocus'?'<span class="wide">(Dippy)</span>':''}<small>${count(key?items.filter(r=>r.item.collection===key).length:items.length)}</small></button>`).join('')
+ `<button data-group="${esc(key)}">${esc(label)}${key==='diplodocus'?'<span class="wide">(Dippy)</span>':''}<small>${count(key?counts.collections[key]:manifest.records)}</small></button>`).join('')
 $('#choices').innerHTML=Object.entries(collectionNames).map(([key,label])=>`<label><input name="collection" type="checkbox" value="${esc(key)}">${esc(label)}</label>`).join('')
 $('#stories').innerHTML=stories.map(([key,range,name,description])=>`<button class="story" data-story="${key}"><time>${range}</time><strong>${name}</strong><span class="teaser">${description}</span></button>`).join('')
 $('#paths').hidden=!stories.length
-$('#types').innerHTML=Object.entries(types).map(([key,label])=>`<button class="typebtn" data-type="${key}">${label}<small>${count(items.filter(r=>key==='telegrams'?r.type==='Telegram':r.entry.type===key).length)}</small></button>`).join('')
+$('#types').innerHTML=Object.entries(types).map(([key,label])=>`<button class="typebtn" data-type="${key}">${label}<small>${count(counts.types[key]||0)}</small></button>`).join('')
 const clean=()=>({collection:collectionKeys.slice(),q:'',type:'all',scope:'all',order:'Featured',story:'',page:1,...Object.fromEntries(filterKeys.map(([k])=>[k,'all']))})
 let S,visible=[],version=0,openVersion=0,dialog=$('#dialog'),current=null,openedBy=null,filterOpen=false
 const small=()=>matchMedia('(max-width:740px)').matches
@@ -462,46 +482,63 @@ function pageURL(id=''){
 function visit(url,replace=false,state={}){
  history[replace?'replaceState':'pushState'](state,'',url)
 }
-function filterBase(r,s){
- if(s.story&&!r.paths.includes(s.story))return false
- if(s.type==='telegrams'&&r.type!=='Telegram')return false
- if(s.view==='source'&&r.item.scans)return false
- if(s.start!=='all'&&!(r.entry.year>=s.start)||s.end!=='all'&&!(r.entry.year<=s.end))return false
- return matches(r.entry,s.type==='telegrams'?{...s,type:'all'}:s,[],null)
+let filterIndex
+async function getFilters(){
+ if(!filterIndex)filterIndex=await CMUArchive.json((await CMUArchive.directory()).filters)
+ return filterIndex
 }
-const fullText=(letter)=>letter.pages.flatMap(p=>[p.text,...(p.annotations||[]).map(a=>a.text)]).join(' ')
+function canRandom(n){
+ const [,type,,,,,flags]=filterIndex.numbers[n]
+ return filterIndex.types[type]==='letters'&&(flags&5)===1
+}
+const fullText=letter=>letter.pages.flatMap(p=>[p.text,...(p.annotations||[]).map(a=>a.text)]).join(' ')
 async function search(s,seq){
- const candidates=items.filter(r=>filterBase(r,s))
- const words=CMUArchive.searchTerms(s.q),scope=s.scope
+ const candidates=filtered(s,await getFilters(),choices,counts)
+ const words=[...new Set(CMUArchive.searchTerms(s.q))]
+ if(!words.length)return candidates
+ const scope=s.scope
  const quoted=[...s.q.matchAll(/["“]([^"”]+)["”]/gu)].map(m=>norm(m[1])).filter(Boolean)
  const useText=['all','text','places'].includes(scope)
- const index=useText&&words.length?await CMUArchive.postings([...new Set(words)]):new Map()
- if(seq!==version)return []
- let found=candidates.filter(r=>words.every(w=>r.fields[scope].includes(norm(w))||index.get(w)?.has(r.item.node)))
- // The shared word index provides candidates, not word positions. Confirm phrases
- // in the matching record shards only, with bounded concurrency.
- if(quoted.length){
-  const keep=new Set()
-  let cursor=0
-  await Promise.all(Array.from({length:Math.min(4,found.length)},async()=>{
-   while(seq===version&&cursor<found.length){
-    const r=found[cursor++]
-    const missing=quoted.filter(q=>!r.fields[scope].includes(q))
-    if(missing.length&&!useText)continue
-    if(missing.length){
-     const body=norm(fullText((await CMUArchive.read(r.item)).letter))
-     if(!missing.every(q=>body.includes(q)))continue
-    }
-    keep.add(r.id)
+ const tests=await Promise.all(words.map(word=>CMUArchive.postings(word,scope)))
+ const found=candidates.filter(n=>tests.every(t=>t.hits.has(n)||t.candidates.has(n)))
+ // Only ambiguous substrings and quoted phrases need the original fields.
+ let cursor=0
+ const keep=new Set()
+ await Promise.all(Array.from({length:Math.min(6,found.length)},async()=>{
+  while(seq===version&&cursor<found.length){
+   const n=found[cursor++]
+   if(!quoted.length&&tests.every(t=>t.exact||t.hits.has(n))){keep.add(n);continue}
+   const [row]=await CMUArchive.rows([n])
+   const fields=entryFor(row).fields[scope]
+   if(!tests.every(t=>t.hits.has(n)||fields.includes(norm(t.word))))continue
+   const missing=quoted.filter(q=>!fields.includes(q))
+   if(missing.length){
+    if(!useText)continue
+    const body=norm(fullText((await CMUArchive.read(row)).letter))
+    if(!missing.every(q=>body.includes(q)))continue
    }
-  }))
-  found=found.filter(r=>keep.has(r.id))
+   keep.add(n)
+  }
+ }))
+ return found.filter(n=>keep.has(n))
+}
+function simpleGroup(s){
+ if(s.q||s.type!=='all'||s.order!=='Featured'||s.story||filterKeys.some(([key])=>s[key]!=='all'))return null
+ if(s.collection.length===collectionKeys.length)return ''
+ return s.collection.length===1?s.collection[0]:null
+}
+async function results(s,seq){
+ const group=simpleGroup(s)
+ if(group!==null&&s.page===1){
+  const first=await CMUArchive.json(manifest.first[group])
+  return {numbers:null,rows:first.map(([n,row])=>remember(n,row)),
+   total:group?counts.collections[group]:manifest.records,random:counts.random[group]}
  }
- if(s.order==='Featured')found.sort((a,b)=>rank(a)-rank(b)||chronological(a,b))
- if(s.order==='By sender')found.sort((a,b)=>nameOrder.compare(a.from||a.heading,b.from||b.heading)||chronological(a,b))
- if(s.order==='Oldest first')found.sort(chronological)
- if(s.order==='Newest first')found.sort((a,b)=>!a.date?1:!b.date?-1:chronological(b,a))
- return found
+ const numbers=await search(s,seq)
+ if(seq!==version)return
+ const page=Math.min(s.page,Math.max(1,Math.ceil(numbers.length/pageSize)))
+ const rows=await loadRows(numbers.slice((page-1)*pageSize,page*pageSize))
+ return {numbers,rows,total:numbers.length,random:numbers.some(canRandom)}
 }
 
 function highlight(text){
@@ -589,13 +626,17 @@ function populate(){
  $('#feature').innerHTML=st?`<div class="feature"><div class="row"><div><span class="eyebrow">Explore by story &nbsp;·&nbsp; ${st[1]}</span><h3>${st[2]}</h3></div><button class="icon" data-remove="story" aria-label="Close story">${I('close')}</button></div><p>${st[4]}</p></div>`:''
  $('#chips').innerHTML=chips()
 }
-function draw(){
- const n=visible.length,maxPage=Math.max(1,Math.ceil(n/pageSize))
+function draw({rows,total:n,random,numbers}){
+ visible=numbers
+ // Earlier pages can be read back from their bounded file cache.
+ lookup.clear()
+ for(const r of rows)lookup.set(r.id,r)
+ const maxPage=Math.max(1,Math.ceil(n/pageSize))
  S.page=Math.min(maxPage,S.page)
  const from=(S.page-1)*pageSize
  $('#amount').textContent=count(n)
- $('#random').disabled=!visible.some(r=>r.letter&&r.item.has_text)
- $('#list').innerHTML=n?visible.slice(from,from+pageSize).map(row).join(''):'<div class="empty"><h3>No matching records</h3><p>Try a different name or a wider date range.</p><button class="btn" data-act="reset">Clear all filters</button></div>'
+ $('#random').disabled=!random
+ $('#list').innerHTML=n?rows.map(row).join(''):'<div class="empty"><h3>No matching records</h3><p>Try a different name or a wider date range.</p><button class="btn" data-act="reset">Clear all filters</button></div>'
  $('#status').textContent=n?`Showing ${count(from+1)}–${count(Math.min(from+pageSize,n))} of ${count(n)} records`:'No matches'
  $('#pager').innerHTML=maxPage<=1?'':`<button class="btn small" data-page="${S.page-1}" ${S.page===1?'disabled':''}>Previous</button><select aria-label="Results page" id="resultsPage">${Array.from({length:maxPage},(_,i)=>`<option value="${i+1}" ${i+1===S.page?'selected':''}>Page ${i+1} of ${maxPage}</option>`).join('')}</select><button class="btn small" data-page="${S.page+1}" ${S.page===maxPage?'disabled':''}>Next</button>`
 }
@@ -622,11 +663,11 @@ async function refresh(scroll=false,route=null){
  if(!route)visit(pageURL())
  if(scroll)focusResults()
  try{
-  const found=await search(S,seq)
+  const found=await results(S,seq)
   if(seq!==version)return
-  visible=found;draw()
+  draw(found)
   if(route?.letter)await startReader(route.letter,false,route.y)
-  else if(route)window.scrollTo(0,route.y||0)
+  else if(route&&!route.pageOnly)window.scrollTo(0,route.y||0)
  }catch(err){
   if(seq!==version)return
   visible=[]
@@ -635,7 +676,7 @@ async function refresh(scroll=false,route=null){
  }
 }
 function goResults(page){
- S.page=Number(page);draw();visit(pageURL());focusResults()
+ S.page=Number(page);visit(pageURL());refresh(true,{pageOnly:true})
 }
 function setFilters(on){
  filterOpen=on;$('#filters').hidden=!on;$('#filterButton').setAttribute('aria-expanded',on)
@@ -649,9 +690,21 @@ function readForm(){
 function filterCount(){
  const s=readForm()
  const invalid=s.start!=='all'&&s.end!=='all'&&s.start>s.end
- $('#howmany').textContent=invalid?'End year must follow start year':count(items.filter(r=>filterBase(r,s)).length)+' records before text search'
+ const el=$('#howmany')
+ if(invalid)el.textContent='End year must follow start year'
+ else if(filterIndex)el.textContent=count(filtered(s,filterIndex,choices,counts).length)+' records before text search'
+ else if(filterOpen)getFilters().then(()=>{if(filterOpen)filterCount()}).catch(()=>{el.textContent='Counts unavailable'})
  $('#filters .primary').disabled=invalid
  return !invalid
+}
+async function randomLetter(){
+ const seq=version
+ try{
+  const pool=(visible||filtered(S,await getFilters(),choices,counts)).filter(canRandom)
+  if(!pool.length||seq!==version)return
+  const [r]=await loadRows([pool[Math.floor(Math.random()*pool.length)]])
+  if(seq===version){window.CMBirdsAnalytics?.event('correspondence-random');startReader(r.id)}
+ }catch{if(seq===version)notifyReader('Could not load a random letter.')}
 }
 function submit(){
  if(!filterCount()){setFilters(true);$('#end').focus();return}
@@ -690,11 +743,8 @@ document.addEventListener('click',e=>{
  setFilters(!filterOpen);return
  case 'reset':S=clean();refresh();$('#term').focus();return
  case 'cleartext':S.q='';S.scope='all';refresh();$('#term').focus();return
- case 'random':{
-  const r=CMUArchive.randomRecord(visible.filter(r=>r.letter).map(r=>r.item))
-  if(r){window.CMBirdsAnalytics?.event('correspondence-random');startReader(r.id)}
-  return
- }}
+ case 'random':return randomLetter()
+ }
  if(d.query){S={...clean(),q:d.query,scope:d.scope||'all'};return refresh(true)}
  if(d.match){S={...clean(),[d.match]:byId(current).entry[d.match]};return refresh(true)}
  if(d.group!==undefined){S.collection=d.group?[d.group]:collectionKeys.slice();S.story='';return refresh(small())}
@@ -714,7 +764,7 @@ matchMedia('(max-width:740px)').addEventListener('change',()=>{if(!small()&&$('#
 
 function about(){
  openPanel('About the archive',`<div class="prose"><h3>Correspondence and field records</h3>
- <p>Browse ${count(items.length)} records in ${collectionKeys.length} collections. ${count(items.filter(r=>r.item.has_text).length)} have transcriptions. Select a title to start reading. Details has the summary, archival reference and sources.</p>
+ <p>Browse ${count(manifest.records)} records in ${collectionKeys.length} collections. ${count(counts.transcribed)} have transcriptions. Select a title to start reading. Details has the summary, archival reference and sources.</p>
  <p>Explore by story follows selected records in chronological order. Some descriptions and excerpts are editorial selections.</p>
  <p>Smith and Shufeldt correspondence uses the separate bird letter readers linked in the archive.</p></div>`)
 }
@@ -766,8 +816,11 @@ function recordExtras(r,d){
  ${fields.length||reviews.length?`<details class="detailGroup"><summary>Metadata, evidence and reviews</summary>${fieldTable([...fields,...reviews])}<pre>${esc(JSON.stringify({metadata:l.metadata,catalogue_names:l.catalogue_names},null,2))}</pre></details>`:''}`
 }
 async function fetchRecord(r){
- if(cache.has(r.id))return cache.get(r.id)
- const data=await CMUArchive.read(r.item)
+ // A result-page change drops display rows while the publication can still be cached.
+ const data=cache.get(r.id) || await CMUArchive.read(r.item)
+ await Promise.all(data.links.map(l=>loadId(l.from_letter===r.id?l.to_letter:l.from_letter)))
+ cache.delete(r.id)
+ if(cache.size>=32)cache.delete(cache.keys().next().value)
  cache.set(r.id,data)
  return data
 }
@@ -830,7 +883,7 @@ const big=$('#largeScan')
 icons.forward='M4 12h16m-7-7 7 7-7 7'
 const rule='<span class="vr" aria-hidden="true"></span>'
 const storyFor=r=>stories.find(st=>r.paths.includes(st[0]))
-const storySet=story=>items.filter(r=>r.paths.includes(story[0])).sort(chronological)
+const storySet=story=>contextRows.story.filter(r=>r.paths.includes(story[0]))
 const infoLabel=(r=record())=>r.letter?'Letter details':'Record details'
 const plainName=r=>r.heading||r.from+(r.to?' to '+r.to:'')
 const titleFor=r=>esc(plainName(r))+' · '+esc(fmt(r,true))
@@ -849,12 +902,30 @@ function storyPanel(){
   <div class="actions"><button class="btn" data-story="${st[0]}">Show story in archive ${I('next')}</button></div></div>`,true)
 }
 
-function adjacent(dir){
- const pool=readingOrder()
- return pool[(pool.indexOf(record())+dir+pool.length)%pool.length]
+let contextRows
+async function neighbors(r){
+ const route=await CMUArchive.locate(r.id)
+ if(!route||route[0]!==r.number)throw new Error('Invalid archive route')
+ let [,prev,next,...near]=route
+ let pool=visible
+ if(!pool&&simpleGroup(S)!=='')pool=filtered(S,await getFilters(),choices,counts)
+ if(pool){
+  const i=pool.indexOf(r.number)
+  if(i>=0){
+   prev=pool[(i+pool.length-1)%pool.length]
+   next=pool[(i+1)%pool.length]
+  }else{
+   prev=(r.number+manifest.records-1)%manifest.records
+   next=(r.number+1)%manifest.records
+  }
+ }
+ const story=storyFor(r)
+ const [before,after,...related]=await loadRows([prev,next,...(story?counts.stories[story[0]]:near)])
+ if([firstID,secondID].includes(r.id))await loadId(r.id===firstID?secondID:firstID)
+ return {before,after,story:story?related:[],near:related}
 }
 function topNav(){
- const prev=adjacent(-1),next=adjacent(1)
+ const {before:prev,after:next}=contextRows
  return `<div class="readerTop"><nav class="rwrap" aria-label="Correspondence">
   <button data-v="return" class="back">${I('back')} <span class="backWords">Back to archive</span><span class="phoneBack">Archive</span></button>
   <div class="docNav">
@@ -997,13 +1068,10 @@ function shortNotes(){
  ${other&&[firstID,secondID].includes(id)?`<div class="companion"><span class="captionLabel">24 days ${id===firstID?'later':'earlier'}</span><button data-reader="${other.id}">${esc(plainName(other))} ${I('forward')}</button><time>${esc(fmt(other,true))}</time><p>${highlightReader(excerpt(other.summary),0)}</p></div>`:''}
  <p class="subtle">No full transcription is available for this record.</p></div>`
 }
-function readingOrder(){
- return visible.includes(record())?visible:items
-}
 function related(){
  const r=record(),st=storyFor(r)
  const saved=(cache.get(r.id)?.links||[]).filter(l=>!l.needs_rematch&&!l.decision_needs_review&&['confirmed','accepted'].includes(l.status)).map(l=>byId(l.from_letter===r.id?l.to_letter:l.from_letter)).filter(Boolean)
- const near=(st?storySet(st):saved.length?saved:items.filter(a=>a.item.collection===r.item.collection&&a.item.has_text)).filter(a=>a!==r)
+ const near=(st?storySet(st):saved.length?saved:contextRows.near).filter(a=>a!==r)
  if(!near.length)return ''
  const distance=a=>Math.abs(parseInt(a.sort.replaceAll('-',''),10)-parseInt(r.sort.replaceAll('-',''),10))
  near.sort((a,b)=>distance(a)-distance(b))
@@ -1044,7 +1112,13 @@ function notifyReader(msg){
 }
 
 async function startReader(id,push=true,restore=0){
- const r=byId(id),ticket=++openVersion
+ const ticket=++openVersion
+ let r
+ try{r=await loadId(id)}catch{
+  if(ticket===openVersion)openPanel('Record unavailable','Could not load the record. Please retry.')
+  return
+ }
+ if(ticket!==openVersion)return
  if(!r){
   openPanel('Record unavailable','<div class="prose"><p>This record is absent from the current archive. Return to the archive to find another document.</p></div>')
   return
@@ -1056,8 +1130,8 @@ async function startReader(id,push=true,restore=0){
  if(push)visit(location.href,true,{...history.state,y:readerOn?G.scrollTop:archiveScroll})
  closePanel()
  const indicator=setTimeout(()=>{if(ticket===openVersion)notifyReader('Opening record…')},200)
- let d
- try{d=await fetchRecord(r)}
+ let d,context
+ try{[d,context]=await Promise.all([fetchRecord(r),neighbors(r)])}
  catch{
   if(ticket===openVersion)openPanel('Record unavailable',`<div class="prose"><p>Could not load the record.</p><button class="btn" data-reader="${id}">Try again</button> ${sourceUrl(r)?ext(sourceUrl(r),'Source record'):''}</div>`)
   return
@@ -1065,6 +1139,7 @@ async function startReader(id,push=true,restore=0){
  if(ticket!==openVersion)return
  $('#readerMessage').textContent=''
  if(push)visit(pageURL(id),false,{archiveScroll})
+ contextRows=context
  opened=toPublication(d)
  readerOn=true
  Object.assign(V,{key:id,idx:0,pane:'both',query:'',match:0,zoom:{},translated:false})
@@ -1387,4 +1462,7 @@ $('#loading').hidden=true
 $('#explorer').hidden=false
 await restore()
 }
-start();
+if (typeof module === 'object' && module.exports) {
+  globalThis.CMUArchive = require('./archive-data.js');
+  module.exports = {entryFor, languageOptions, personLabel, nameOrder, rank, chronological};
+} else start();

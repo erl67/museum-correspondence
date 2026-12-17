@@ -19,9 +19,13 @@ sys.path.insert(0, str(WORK))
 
 from correspondence.discovery import stable
 from correspondence.storage import Store, atomic_bytes, lock
-from scripts.cmu_collections import COLLECTIONS, LEGACY_COLLECTIONS, catalogue_dates, source_manifest
+from scripts.cmu_collections import (COLLECTIONS, LEGACY_COLLECTIONS, LOEB_CREATOR_CORRECTION,
+                                     LOEB_PRESIDENTIAL_RECORDS, carnegie_release_clearance,
+                                     catalogue_dates, source_manifest)
 from scripts.cmu_publication import build as build_archive
-from scripts.cmu_publication import json_bytes, published_reading_ids, verify_staged_export
+from scripts.cmu_publication import verify_staged_export
+from scripts.cmu_data import ASSET, load_records
+from scripts.cmu_cleanup import maintain
 from scripts.cmu_reader import DIRECTORY, LETTERS, homepage_entry, reader_analytics, reader_index, reader_script
 
 from batch import all_records, filename_stem, item_pages, public_basis
@@ -76,8 +80,9 @@ def archive_entry(archive, identifier, copy_evidence):
         collection=(meta.get('Collection') or [collection['title']])[0], collection_key=key,
         repository=', '.join(meta.get('Original Repository', [])), rights=', '.join(meta.get('Rights', [])),
         item_id=archive['source_archive_id'])
+    clearance = carnegie_release_clearance(archive) or reuse['publication_basis']
     citation = dict(source, genre=kind, date=archive_date,
-                    series=', '.join(meta.get('Series', [])), clearance=reuse['publication_basis'],
+                    series=', '.join(meta.get('Series', [])), clearance=clearance,
                     holding=' · '.join(f'{which} {meta[f"{which} Number"][0]}' for which in ('Box', 'Folder', 'Document')
                                        if meta.get(f'{which} Number')))
     if key not in LEGACY_COLLECTIONS:
@@ -108,6 +113,8 @@ def archive_entry(archive, identifier, copy_evidence):
         citation['field_evidence'] = FIELD_EVIDENCE[node]
     if node in copy_evidence:
         citation['field_evidence'] = copy_evidence[node]
+    if key == 'carnegie' and str(node) in LOEB_PRESIDENTIAL_RECORDS:
+        citation['field_evidence'] = LOEB_CREATOR_CORRECTION
     if node == '86663':
         citation['context_link'] = ATLAS_94
         citation['context_label'] = 'Collection Atlas CM 94 · 1900 field-season context'
@@ -206,14 +213,22 @@ def supplemental_records(keys):
 
 
 def source_links_only(archives):
-    """Include institution-flagged records and matching copies via their catalogue URLs."""
+    """Link to the source for flagged records and verified complete copies."""
+    approved = {str(item['node']) for item in archives if carnegie_release_clearance(item)}
     restricted = {str(item['node']) for item in archives
                   if '/vocab/InC/' in ((item.get('reuse') or {}).get('url') or '')}
-    if restricted and any(item['collection'] == 'carnegie' for item in archives):
-        comparison = source_manifest('carnegie', WORK.parent).with_name('page-comparison.json')
-        restricted.update(row['pid'] for row in read(comparison)['supplementary_page_matches']
-                          if any(str(hit['source'][0]) in restricted for hit in row['cmu_pages']))
-    return restricted
+    restricted -= approved
+    if restricted:
+        carnegie_pages = {str(item['node']): len(item['pages']) for item in archives
+                          if item['collection'] == 'carnegie'}
+        flagged_cmu = restricted & carnegie_pages.keys()
+        if flagged_cmu:
+            mirrors = source_manifest('carnegie', WORK.parent).with_name('candidate-document-mirrors.json')
+            restricted.update(row['power_id'] for row in read(mirrors)
+                              if row['cmu_node'] in flagged_cmu and row['all_pages_within_threshold']
+                              and carnegie_pages[row['cmu_node']] == row['matching_page_positions']
+                              == carnegie_pages.get(row['power_id']))
+    return restricted - approved
 
 
 def prepare_scans(reader, keys):
@@ -228,7 +243,7 @@ def prepare_scans(reader, keys):
     else:
         raise ValueError('The verified public archive manifest is unavailable locally.')
     baseline = json.loads(payload)
-    if not keys or set(keys) & baseline['indexes'].keys():
+    if not keys or set(keys) & baseline['collections'].keys():
         raise ValueError('A scan-only addition requires a collection outside the published archive.')
     atomic_bytes(PINNED_ARCHIVE_MANIFEST, payload)
     archives = list(supplemental_records(keys))
@@ -274,18 +289,12 @@ def prepare_scans(reader, keys):
         rows.append(dict(letter, archive_source=citation))
     if len(set(media)) != len(media):
         raise ValueError('Duplicate paths in the scan release.')
-    with TemporaryDirectory(prefix='scan-index-', dir=WORK) as root:
-        root = Path(root)
-        addition, files = build_archive(root, {'letters': rows}, [], [])
-        for name in files:
-            reader.write_changed(SITE / SUBPAGE / name, (root / name).read_bytes())
+    existing = load_records(SITE / SUBPAGE, baseline)
+    restricted.update(str(row['node']) for row in existing[0]
+                      if existing[1][row['id']]['letter']['archive_source'].get('scan_access') == 'source')
+    combined, files = build_archive(SITE / SUBPAGE, {'letters': rows}, [], [], existing=existing)
     archive_files = [f'{SUBPAGE}/{name}' for name in sorted(files - set(previous['files']))]
-    labels = baseline.get('collections', {key: COLLECTIONS[key]['label'] for key in baseline['indexes']})
-    combined = dict(baseline, indexes={**baseline['indexes'], **addition['indexes']},
-                    collections={**labels, **addition['collections']}, records=baseline['records'] + addition['records'],
-                    pages=baseline['pages'] + addition['pages'])
     collection_keys = tuple(combined['collections'])
-    reader.write_changed(target, json_bytes(combined))
     stage_layout(reader, SITE, collection_keys, keys)
     assets = [*media, *archive_files]
     staged = [*assets, MANIFEST]
@@ -323,11 +332,20 @@ def prepare(reader, *, require_all_pages=False, snapshot=False, include_collecti
     old_scans = {s['path']: s.get('revision') for row in previous.values() for s in row['scans']}
     old_scans.update(previous_archive.get('scans', {}))
     public_id_map, citations, include_text, new_entries = {}, {}, set(), []
+    issued = set()
     archives = all_records()
     if len(archives) != 1142 or any(not item.get('source_archive_id') or item.get('inventory_error') for item in archives):
         raise ValueError('Both archive inventories must be reconciled before the bulk catalogue release')
-    archives.extend(supplemental_records(collection_keys))
+    supplemental = list(supplemental_records(collection_keys))
+    archives.extend(supplemental)
     restricted = source_links_only(archives)
+    if snapshot:
+        released_ids = set(previous_archive['ids'])
+        # A reading snapshot retains the live scan coverage. A regular release can add media.
+        restricted.update(str(item['node']) for item in supplemental
+                          if issued_ids.get(item['node']) in released_ids
+                          and not any(relative_page_path(item, page) in old_scans
+                                      for page in archive_pages(item)))
     expected_pages = sum(len(archive['pages']) for archive in archives if str(archive['node']) not in restricted)
     if any(not item.get('source_archive_id') or item.get('inventory_error') for item in archives):
         raise ValueError('Resolve source identity and manifest errors before preparing the archive release')
@@ -343,8 +361,9 @@ def prepare(reader, *, require_all_pages=False, snapshot=False, include_collecti
             identifier = stable('ltr_', inventory['collection_id'], group)
             if inventory_ids.get(group, identifier) != identifier:
                 raise ValueError(f'Unexpected archival identifier {identifier}')
-        if identifier in public_id_map.values():
+        if identifier in issued:
             raise ValueError(f'Unexpected or duplicate archival identifier {identifier}')
+        issued.add(identifier)
         public_id_map[archive['node']] = identifier
         row, citation = archive_entry(archive, identifier, copy_evidence)
         citations[identifier] = citation
@@ -404,7 +423,7 @@ def prepare(reader, *, require_all_pages=False, snapshot=False, include_collecti
     manifest, archive_files = build_archive(SITE / SUBPAGE, {'letters': letters}, data['links'], data['unresolved'])
     if previous_archive and set(old_scans) - {scan['path'] for row in letters for scan in row['scans']}:
         raise ValueError('A previously published archive scan would disappear')
-    if snapshot and (new_paths or published_reading_ids(SITE / SUBPAGE, previous_archive) - include_text):
+    if snapshot and (new_paths or set(previous_archive['transcribed_ids']) - include_text):
         raise ValueError('The snapshot changes published scans or drops a published reading. Prepare a regular release instead.')
     merged = dict(original, folders=[f for f in original['folders'] if f['name'] not in batches],
                   links=[link for link in original['links'] if link['from_letter'] not in public_ids],
@@ -435,12 +454,14 @@ def prepare(reader, *, require_all_pages=False, snapshot=False, include_collecti
           'The current reader layout will be rebuilt at publication.')
 
 
-def verify_release():
+def verify_release(*, publish=False):
+    previous = read(ARCHIVE_BASELINE) if ARCHIVE_BASELINE.exists() else {}
     plan = read(UPLOAD_PLAN)
     command = [sys.executable, str(PROJECT / 'scripts/verify_cmu_release.py'), '--require-all-pages']
     if plan.get('scan_only'):
         command.append('--scan-only')
     subprocess.run(command, check=True)
+    maintain(WORK, SITE / SUBPAGE, previous, read(ARCHIVE_BASELINE), publish=publish)
     if not plan.get('snapshot'):
         subprocess.run([sys.executable, str(WORK / 'batch.py'), 'manifest'], check=True)
 
@@ -496,7 +517,7 @@ def release(publisher, args):
         verify_release()
     else:
         plan = publication_plan(publisher, getattr(args, 'latest', False))
-        allowed_asset = rf'{re.escape(SUBPAGE)}/data/(?:list|record|terms)-[a-f0-9]{{64}}\.json'
+        allowed_asset = rf'{re.escape(SUBPAGE)}/{ASSET}'
         folders = '|'.join(sorted({re.escape(COLLECTIONS[key]['batch'])
                                    for key in plan.get('collections', LEGACY_COLLECTIONS)}))
         if (plan['catalogue'] not in ([], [publisher.CATALOGUE]) or plan['manifest'] not in ([], [MANIFEST]) or
@@ -565,7 +586,7 @@ def release(publisher, args):
                 raise ValueError('The homepage changed during publication. The archive is live. Reconcile its homepage links in the website project.')
             publisher.transfer_batches(SITE, [('Homepage archive entry', homepage)], False, command, publisher.DESTINATION, env)
         if args.verify:
-            verify_release()
+            verify_release(publish=True)
 
 
 if __name__ == '__main__':

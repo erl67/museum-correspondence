@@ -15,6 +15,9 @@ serves mirrored copies of the scans and transcription outputs. The former Google
 viewer is retained as a reference. Explore the collections on
 [ericlaslo.com](https://ericlaslo.com/birds/correspondence/) or [cmbirds.org](https://cmbirds.org/correspondence/).
 The [original letter folders](https://ericlaslo.com/birds/correspondence/letters/) keep their separate reader.
+The [archive data guide](docs/cmu/archive-data.md) explains the static search indexes,
+grouped records and automatic retirement of superseded JSON. Preparing a data release
+uses Python and Node.js. Transcription and reading the website do not require Node.js.
 See the [Bird Projects handoff](docs/bird-projects-handoff.md) for links, redirects and publisher responsibilities.
 
 The current `test/inputs` contains 25 tracked JPEGs

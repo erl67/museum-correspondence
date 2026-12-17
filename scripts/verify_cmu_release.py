@@ -2,6 +2,7 @@
 
 import argparse
 from collections import Counter
+from functools import lru_cache
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -17,6 +18,7 @@ PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT))
 from scripts.cmu_collections import COLLECTIONS, LEGACY_COLLECTIONS, source_manifest
 from scripts.cmu_reader import DIRECTORY, LETTERS
+from scripts.cmu_data import checked as local_json, inventory, bucket
 
 WORK = PROJECT / 'local' / 'cmu-diplodocus-douglass'
 SITE = 'https://ericlaslo.com'
@@ -47,9 +49,9 @@ if __name__ == '__main__':
     if args.archive_only:
         hosted_reader = fetch(FOLDERS + 'reader.js').text
         assert 'CMUArchive' in hosted_reader
-        reader_script = re.search(r'<script src="\./reader\.js\?v=\d+" defer>', fetch(FOLDERS).text)[0]
+        reader_script = re.search(r'<script src="\./reader\.js\?archive=2&amp;v=\d+" defer>', fetch(FOLDERS).text)[0]
     else:
-        reader_script = re.search(r'<script src="\./reader\.js\?v=\d+" defer>',
+        reader_script = re.search(r'<script src="\./reader\.js\?archive=2&amp;v=\d+" defer>',
                                   (staged / LETTERS / 'index.html').read_text(encoding='utf-8'))[0]
     online = fetch(FOLDERS + 'catalogue.json')
     folders = online.json()['folders']
@@ -59,14 +61,28 @@ if __name__ == '__main__':
     live_manifest = fetch(ARCHIVE + 'manifest.json')
     assert live_manifest.content == (archive / 'manifest.json').read_bytes()
     manifest = live_manifest.json()
-    index_files = list(manifest['indexes'].values())
-    rows = [row for path in index_files for row in checked(path, fetch(ARCHIVE + path).content)]
+    assert manifest['version'] == 2
+    directory = checked(manifest['directory'], fetch(ARCHIVE + manifest['directory']).content)
+    rows = [row for path in directory['browse'] for row in local_json(archive, path)]
+    for name in [manifest['choices'], *manifest['first'].values(), directory['filters'],
+                 directory['browse'][0], directory['browse'][-1]]:
+        assert fetch(ARCHIVE + name).content == (archive / name).read_bytes()
+    routes = {identifier: route for name in directory['route'].values()
+              for identifier, route in local_json(archive, name).items()}
+    assert len(routes) == len(rows) and all(routes[row['id']][0] == n for n, row in enumerate(rows))
+    assert sum(row['has_text'] for row in rows) == manifest['counts']['transcribed']
+    filters = local_json(archive, directory['filters'])
+    assert all(sorted(order) == list(range(len(rows))) for order in filters['orders'].values())
+    assert len(filters['numbers']) == len(rows)
+    for key, filename in manifest['first'].items():
+        first = [n for n in filters['orders']['Featured'] if not key or rows[n]['collection'] == key][:50]
+        assert local_json(archive, filename) == [[n, rows[n]] for n in first]
     expected_rows = Counter(diplodocus=594, douglass=548)
     expected_pages = Counter(diplodocus=908, douglass=1308)
     plan = json.loads((WORK / 'batch-website-upload.json').read_bytes())
     source_only = set(plan.get('source_links_only', ()))
     additional_sources = {}
-    for key in manifest['indexes'].keys() - set(LEGACY_COLLECTIONS):
+    for key in manifest['collections'].keys() - set(LEGACY_COLLECTIONS):
         sources = json.loads(source_manifest(key, WORK.parent).read_bytes())
         assert sources['inventory_complete'], key
         for record in sources['items']:
@@ -78,27 +94,35 @@ if __name__ == '__main__':
                     expected_pages[key] += len(record['pages'])
     assert len(rows) == len({row['id'] for row in rows}) == manifest['records']
     assert Counter(row['collection'] for row in rows) == expected_rows
-    postings_file = manifest['terms']['di']
+    postings_file = directory['terms'][bucket('di')]
     assert checked(postings_file, fetch(ARCHIVE + postings_file).content).get('diplodocus')
-    archive_files = {*index_files, *manifest['terms'].values(), *(row['file'] for row in rows)}
+    archive_files = inventory(manifest, directory, rows)
+    for path in archive_files:
+        if '/pack-' not in path:
+            local_json(archive, path)
+
+    @lru_cache(maxsize=1)
+    def packed(path):
+        return local_json(archive, path)
+
     direct = ['ltr_c96bfb206c5e5c608ec2f1416426d2e8']
     representative = {86601, 86647, 86654, 86657, 86658, 86659, 86663, 87186, 87226, 87731, 87736}
-    for key in manifest['indexes'].keys() - set(LEGACY_COLLECTIONS):
+    for key in manifest['collections'].keys() - set(LEGACY_COLLECTIONS):
         nodes = sorted((node for collection, node in additional_sources if collection == key), key=str)
         representative.update((nodes[0], nodes[len(nodes) // 2], nodes[-1]))
     if args.scan_only:
         representative.update(int(node) for node in source_only if node.isdecimal())
     by_collection, scans, links = Counter(), {}, set()
     verified_pages = 0
-    for row in rows:
+    # Keep documents from one packed file together, even for very large releases.
+    for row in sorted(rows, key=lambda entry: entry['file']):
         path = row['file']
-        payload = (archive / path).read_bytes()
         node = row['node']
         collection = row['collection']
         if node in representative:
-            assert fetch(ARCHIVE + path).content == payload
+            assert fetch(ARCHIVE + path).content == (archive / path).read_bytes()
             direct.append(row['id'])
-        entry = checked(path, payload)
+        entry = packed(path)[row['id']]
         letter = entry['letter']
         assert letter['letter_id'] == row['id'] and len(letter['scans']) == row['scans']
         assert bool(letter['pages']) == row['has_text']
@@ -171,7 +195,7 @@ if __name__ == '__main__':
     (WORK / 'source' / 'live-catalogue-verified.json').write_bytes(online.content)
     archive_baseline.write_text(json.dumps(dict(
         files=sorted(archive_files), scans=scans, ids=[row['id'] for row in rows], layout=layout,
-        collections=list(manifest.get('collections', manifest['indexes'])),
+        collections=list(manifest['collections']),
         transcribed_ids=[row['id'] for row in rows if row['has_text']],
         manifest_sha256=sha256(live_manifest.content).hexdigest())), encoding='utf-8')
     print(f'Verified {len(rows)} archive records, {len(older)} existing records, and {len(scans)} public scan references.')

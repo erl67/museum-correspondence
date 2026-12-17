@@ -48,7 +48,7 @@ searches the original folders at `../correspondence/letters/?q=…`.
   deployment is part of this move. The archived Apps Script source points to the
   website because it runs on a separate origin.
 
-## Bookmarks and the grace period
+## Saved bookmarks
 
 The old `letter-reader/diplodocus-and-earl-douglass/` prefix redirects permanently
 to `correspondence/`. The remaining `letter-reader/` paths redirect permanently to
@@ -58,12 +58,12 @@ for ID lookup. Only records present in the published archive continue to Page Pa
 The bare shortcuts and broad `corr…` matching rule have been retired.
 
 Leave the rules in `public_html/.htaccess` and `public_html/birds/.htaccess` in
-place after the grace period. The shared file needs both host conditions even
+place permanently. The shared file needs both host conditions even
 when the parent has matching rules. The website’s `--redirects` option targets
 only the shared file. The tracked parent also contains a separate ORNIS alias
 that was absent on the host and was left out of this deployment.
 
-The owner can retire only `public_html/birds/letter-reader/` after the grace
-period. No removal is scheduled. Check an old filtered archive bookmark and a
-Smith folder link on each host after removal. Keep `correspondence/`, the shared
-assets and all scans in place.
+The owner removed `public_html/birds/letter-reader/`. Redirects still work on both hosts.
+The [data release guide](cmu/archive-data.md) covers the version 2 manifest, record
+groups, publisher requirements and cleanup. Keep public links on the reader URLs.
+The generated JSON filenames can change at every release.

@@ -114,9 +114,10 @@ reader serves the mirrored files from the website, without Apps Script or Drive 
 [Browse the correspondence archives](https://ericlaslo.com/birds/correspondence/).
 See the [CMU transcription guide](cmu/README.md) for Gemini processing and source attribution.
 The Explorer uses `correspondence/?letter=<id>` and includes the original CMU
-collection, item and page citations. Its manifest points to one compact browsing list per
-collection. Each document has a content-addressed JSON file for its ordered scans, reading,
-annotations, and connections. Full-text search fetches only the term-prefix shards it needs.
+collection, item and page citations. The browser loads a prepared first page, counts and
+filter choices. It uses the archival ID to locate a single document in a small group.
+Search combines indexed metadata with word-prefix matches in transcriptions and
+annotations. See [how the reader loads and retires files](cmu/archive-data.md).
 Open the archive from Bird Projects or from the expandable sections below the letter folders
 in the correspondence reader. The sections show letter and telegram counts and link to the
 correspondence or all records in each collection. In the Explorer, use the collection tabs
@@ -150,8 +151,8 @@ To publish interface changes to the existing CMU reader while transcription is i
 
 This reads the current Explorer sources here and the website checkout’s folder reader
 templates and analytics. It stages the layout files in a temporary directory and uploads the scripts, styles and
-favicon before the entry pages. It also publishes the editorial copy included in
-the viewer. It uses the saved website publisher login and works independently of the
+favicon before the entry pages. Use a data release when changing indexed editorial
+text, sort rules, specimen search or story membership. It uses the saved website publisher login and works independently of the
 transcription export and batch release plan.
 To publish the latest completed transcriptions, run the publisher after the batch saves its
 working export. The same command can pick up completed records while a batch is still running.
@@ -183,11 +184,13 @@ checksums and verified public baselines. If the hosted archive changes after pre
 the newer release and prepare again. A regular release also requires its working export to match.
 The website receives the changed JSON
 and any new scans before the manifest references them. Existing JPEGs are reused. A corrected
-transcription updates its record, the affected browse list, and the changed search shards.
+transcription updates the affected record group, browse pages and indexes. The
+publisher uses Node.js to run the shared reader rules locally. A verified publication
+also checks for superseded archive JSON files that have been unused for seven days.
 The publisher checks the existing homepage collection links. The website checkout maintains the permanent homepage entries.
 If the upload finished but verification was interrupted, run `.\scripts\Publish-CmuBatch.ps1 -Verify`.
 
-Additional collections use the same manifest, browse lists and stable record URLs.
+Additional collections use the same manifest, browse pages and stable record URLs.
 The verified baseline already includes Andrew Carnegie. Keep its source inventory and Drive
 receipts alongside the earlier batch. [Andrew Carnegie intake and handoff](cmu/andrew-carnegie.md)
 

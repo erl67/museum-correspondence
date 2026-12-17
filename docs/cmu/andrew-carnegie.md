@@ -43,12 +43,26 @@ queue order. The original source metadata and the published scan path are retain
 
 The scan release appends the Carnegie collection to the last verified public archive. It preserves
 the published browse indexes and transcriptions for the earlier collections. The main Bird Projects
-index links to Andrew Carnegie and labels transcription as in progress. CMU records marked In
-Copyright and their matching POWER Library copies keep their catalogue pages and source scan links.
+index links to Andrew Carnegie and labels transcription as in progress.
 
-The live scan release includes 2,231 Carnegie catalogue records and 3,777 hosted page images.
-Twelve catalogue records link to 16 page images at their source. The shared reader lists all
-2,231 records while transcription is pending.
+The initial scan release included 2,231 Carnegie catalogue records and 3,777 hosted page images.
+Twelve catalogue records link to 16 page images at their source. Two of those were flagged by
+page-image false matches. The scan of Carnegie to William Nimick Frew, December 15, 1906, differs
+from Loeb to Church, August 4, 1906. The scan of Frew to Carnegie, December 31, 1900, differs from
+Sedgwick to Carnegie, November 9, 1904. The publisher now uses complete page sequences that pass
+the denser comparison recorded in `candidate-document-mirrors.json`.
+
+The project owner approved hosting Carnegie scans that POWER Library marks Copyright Not
+Evaluated. The owner also confirmed the catalogue error for the August 1, 4 and 7, 1906 letters
+from William Loeb Jr. to Samuel H. Church. Their signature blocks identify Loeb as secretary to
+President Theodore Roosevelt. The reader credits William Loeb Jr. (1866–1937) and retains the
+catalogues’ original creator and rights fields. The verified update added 11 page images across
+six POWER Library entries and three CMU entries, bringing the Carnegie total to 3,788 hosted
+page images. The CMU entries for Ellery Sedgwick
+(86285), John W. Beatty (86386) and Andrew Carnegie to Robert A. Franks (86392) retain source scan
+links. A reading snapshot keeps the existing scan coverage.
+
+[Theodore Roosevelt Center biography](https://www.theodorerooseveltcenter.org/encyclopedia/politics-and-government/william-loeb-jr/)
 
 Prepare this release with `scripts/publish_cmu_release.py prepare --scan-only --include-collection carnegie`.
 Inspect the local upload plan before running the authorized publish command.

@@ -6,6 +6,7 @@ import unittest
 
 from scripts.cmu_publication import browse_details, build, recorded_languages, verify_staged_export
 from scripts.cmu_collections import COLLECTIONS
+from scripts.cmu_data import ASSET, bucket, checked, load_records
 from scripts.cmu_reader import homepage_entry, reader_analytics, reader_index
 
 
@@ -67,7 +68,7 @@ class ArchivePublicationTests(unittest.TestCase):
         self.assertIn('src="../archive-data.js?', page)
         self.assertIn('src="../analytics.js?', page)
         self.assertNotIn('../../assets/analytics.js', page)
-        self.assertIn('src="./reader.js?v=12"', page)
+        self.assertIn('src="./reader.js?archive=2&amp;v=12"', page)
         with self.assertRaisesRegex(ValueError, 'analytics script exactly once'):
             reader_index(template.replace('assets/analytics.js', 'assets/other.js'))
 
@@ -97,27 +98,30 @@ class ArchivePublicationTests(unittest.TestCase):
         for node, collection in [(1, 'diplodocus'), (2, 'douglass'), (3, 'carnegie')]:
             source = dict(url=f'https://digitalcollections.library.cmu.edu/node/{node}', title='A to B',
                           collection_key=collection, genre='letters', date='1901', series='', holding='', item_id=str(node))
-            rows.append(dict(letter_id=f'record-{node}', archive_source=source, summary='A to B',
+            rows.append(dict(letter_id=f'ltr_{node:032x}', archive_source=source, summary='A to B',
                              scans=[], pages=[dict(text='Museum trustees', annotations=[])]))
-        link = dict(from_letter='record-1', to_letter='record-3', relation='related_subject', status='confirmed')
+        link = dict(from_letter=f'ltr_{1:032x}', to_letter=f'ltr_{3:032x}', relation='related_subject', status='confirmed')
         with TemporaryDirectory() as temporary:
             root = Path(temporary)
             manifest, _ = build(root, {'letters': rows}, [link], [])
-            self.assertEqual(set(manifest['indexes']), {'diplodocus', 'douglass', 'carnegie'})
+            self.assertEqual(set(manifest['collections']), {'diplodocus', 'douglass', 'carnegie'})
             self.assertEqual(manifest['collections']['carnegie'], 'Andrew Carnegie')
-            postings = json.loads((root / manifest['terms']['mu']).read_bytes())
-            self.assertEqual(postings['museum'], [1, 2, 3])
-            for key in ('diplodocus', 'carnegie'):
-                row, = json.loads((root / manifest['indexes'][key]).read_bytes())
-                record = json.loads((root / row['file']).read_bytes())
-                self.assertEqual(record['links'], [link])
+            directory = checked(root, manifest['directory'])
+            postings = checked(root, directory['terms'][bucket('mu')])
+            self.assertEqual(postings['museum'], [0, 1, 2])
+            records, documents = load_records(root, manifest)
+            for row in records:
+                route = checked(root, directory['route'][row['id'][4:6]])[row['id']]
+                self.assertEqual(records[route[0]], row)
+                if row['collection'] in ('diplodocus', 'carnegie'):
+                    self.assertEqual(documents[row['id']]['links'], [link])
 
     def test_record_updates_leave_other_records_and_browse_lists_addressable(self):
         def record(number, text):
             source = dict(url=f'https://digitalcollections.library.cmu.edu/node/{number}', date='',
                           title=f'Record {number}', collection='Diplodocus', genre='correspondence',
                           series='', holding='', item_id=str(number))
-            return dict(letter_id=f'record-{number}', archive_source=source, summary=source['title'],
+            return dict(letter_id='ltr_' + sha256(str(number).encode()).hexdigest()[:32], archive_source=source, summary=source['title'],
                         scans=[{}], pages=[dict(text=text, annotations=[])])
 
         first = record(86601, 'Cañon shipment')
@@ -127,27 +131,74 @@ class ArchivePublicationTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             root = Path(directory)
             original, first_files = build(root, dict(letters=[first, second]), [], [])
-            rows = json.loads((root / original['indexes']['diplodocus']).read_bytes())
+            rows, documents = load_records(root, original)
+            directory = checked(root, original['directory'])
             self.assertEqual(original['pages'], 2)
             self.assertEqual(rows[0]['languages'], ['Spanish', 'English'])
             self.assertEqual(rows[1]['languages'], [])
-            record = json.loads((root / rows[0]['file']).read_bytes())['letter']
+            record = documents[first['letter_id']]['letter']
             self.assertEqual(record['metadata']['language'], dict(original_language, value='Spanish, English',
                                                                  normalized='Spanish, English'))
             self.assertEqual(first['metadata']['language'], dict(value='Español and English / en', normalized='es',
                                                                 certainty='inferred', evidence=[]))
-            self.assertNotIn('sp', original['terms'])
-            self.assertEqual(json.loads((root / original['terms']['ca']).read_bytes()), {'canon': [86601]})
-            self.assertEqual(len(first_files), 7)
+            self.assertEqual(checked(root, directory['terms'][bucket('ca')])['canon'], [0])
+            self.assertEqual(original['counts']['transcribed'], 2)
+            self.assertEqual(original['counts']['letters']['diplodocus'], 2)
+            self.assertEqual(len(checked(root, original['first'][''])), 2)
             for name in first_files:
+                self.assertRegex(name, "^" + ASSET + "$")
                 self.assertEqual(sha256((root / name).read_bytes()).hexdigest(), Path(name).stem.split('-')[-1])
 
             first['pages'][0]['text'] = 'Cañon crate'
             updated, update_files = build(root, dict(letters=[first, second]), [], [])
-            new_rows = json.loads((root / updated['indexes']['diplodocus']).read_bytes())
+            new_rows, _ = load_records(root, updated)
+            after = checked(root, updated['directory'])
             self.assertNotEqual(new_rows[0]['file'], rows[0]['file'])
             self.assertEqual(new_rows[1]['file'], rows[1]['file'])
-            self.assertEqual(updated['terms']['ra'], original['terms']['ra'])
-            self.assertIn(original['terms']['ca'], update_files)
-            self.assertNotIn('sh', updated['terms'])
+            self.assertEqual(after['terms'][bucket('ra')], directory['terms'][bucket('ra')])
+            self.assertIn(directory['terms'][bucket('ca')], update_files)
+            self.assertNotIn(bucket('sh'), after['terms'])
             self.assertTrue((root / rows[0]['file']).is_file())
+
+    def test_pagination_and_pack_splitting_preserve_every_archival_id(self):
+        source = dict(url='https://example.test/1', date='', title='Scan', collection='Diplodocus',
+                      genre='letters', series='', holding='', item_id='x')
+        letters = [dict(letter_id=f'ltr_{i:032x}', archive_source=dict(source, catalogue_item=i),
+                        summary='Scan', scans=[{}], pages=[]) for i in range(70)]
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            manifest, files = build(root, dict(letters=letters), [], [])
+            directory = checked(root, manifest['directory'])
+            self.assertEqual(len(checked(root, manifest['first'][''])), 50)
+            self.assertEqual([len(checked(root, path)) for path in directory['browse']], [64, 6])
+            pages, documents = load_records(root, manifest)
+            self.assertEqual(len(documents), 70)
+            self.assertTrue(all(len(checked(root, p)) <= 32 for p in files if '/pack-' in p))
+            self.assertEqual(manifest['counts']['random'][''], 0)
+            words = checked(root, directory['match'][bucket('scan')])
+            self.assertEqual([x // 64 for x in words['scan']], list(range(70)))
+            self.assertTrue(all(x & 1 for x in words['scan']))
+            self.assertEqual(build(root, dict(letters=letters), [], []), (manifest, files))
+            (root / pages[0]['file']).write_bytes(b'{}')
+            with self.assertRaisesRegex(ValueError, 'checksum'):
+                load_records(root, manifest)
+
+    def test_scan_addition_retains_published_text_and_search_results(self):
+        def document(n, key, text):
+            source = dict(collection_key=key, url=f'https://example.test/{n}', title='A to B',
+                          series='', genre='letters', date='1910', holding='', item_id=str(n))
+            return dict(letter_id=f'ltr_{n:032x}', archive_source=source, summary='',
+                        scans=[{}], pages=[dict(text=text, annotations=[])] if text else [])
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            first = document(1, 'douglass', 'Excavation')
+            baseline, _ = build(root, dict(letters=[first]), [], [])
+            existing = load_records(root, baseline)
+            updated, _ = build(root, dict(letters=[document(2, 'carnegie', '')]), [], [], existing=existing)
+            rows, packed = load_records(root, updated)
+            self.assertEqual(packed[first['letter_id']]['letter'], first)
+            self.assertEqual(len(rows), 2)
+            self.assertEqual(updated['counts']['transcribed'], 1)
+            directory = checked(root, updated['directory'])
+            self.assertEqual(checked(root, directory['terms'][bucket('ex')])['excavation'], [0])
