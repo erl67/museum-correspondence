@@ -16,7 +16,7 @@ from .provider import Gemini, api_key
 from .relationships import match
 from .review import apply_review, current_records, people
 from .storage import Store, identity, lock, read_json
-from .usage import aggregate, read_usage
+from .usage import summarize_costs, summarize_usage
 from .publication import publication_state, publish_text
 from .relocation import reconcile_paths
 
@@ -98,6 +98,40 @@ def refresh_exports(store, inventory, args):
         total = publish_text(store, inventory, args.output)
         print(f"Saved {total} reader/viewer files beside scans in {inventory['input_root']}")
     return count
+
+
+def print_run_summary(summary, config):
+    attempts = summary["new_attempts"]
+    deferred = summary["deferred_unavailable"]
+    deferral = f" ({deferred:,} deferred after 503)" if deferred else ""
+    print(f"Run {summary['run_id']} ended. {attempts:,} new attempts, "
+          f"{summary['completed']:,} complete, {summary['failures']:,} incomplete{deferral}, "
+          f"{summary['not_reached']:,} not reached, {summary['reused_results']:,} reused.")
+    if not attempts:
+        return
+
+    reported = summary["reported_usage"]
+    if any(field["attempts"] for field in reported.values()):
+        labels = dict(total="Total", input="Input", output="Output", reasoning="Reasoning", cached="Cached input")
+        print("Reported tokens")
+        for key, label in labels.items():
+            field = reported[key]
+            value = f"{field['tokens']:,}" if field["attempts"] else "unknown"
+            print(f"  {label} {value} ({field['attempts']:,}/{attempts:,} attempts)")
+    else:
+        print(f"Token usage unavailable (no counts reported for {attempts:,} attempts).")
+
+    estimates = summary["cost_estimates"]
+    if estimates["attempts"]:
+        amounts = ", ".join(f"{currency} {amount:.6g}"
+                            for currency, amount in sorted(estimates["by_currency"].items()))
+        print(f"Estimated cost {amounts} ({estimates['attempts']:,}/{attempts:,} attempts).")
+    elif config.rates is None:
+        print("Estimated cost unavailable (no rates configured).")
+    elif config.rates["model"] != config.model:
+        print(f"Estimated cost unavailable (no rates for {config.model}).")
+    else:
+        print("Estimated cost unavailable (required token counts missing or inconsistent).")
 
 
 def run(args, *, reading_guides=None, defer_unavailable=False, retry_interrupted_ids=()):
@@ -251,17 +285,19 @@ def run(args, *, reading_guides=None, defer_unavailable=False, retry_interrupted
                 # Also refresh status reports when every selected letter was blocked/skipped.
                 refresh_exports(store, inventory, args)
             finally:
-                starts = {e["data"]["attempt_id"] for e in store.events()
+                events = store.events()
+                starts = {e["data"]["attempt_id"] for e in events
                           if e["kind"] == "attempt_start" and e["data"]["run_id"] == run_id}
-                calls = [e["data"] for e in store.events()
-                         if e["kind"] == "attempt_end" and e["data"]["attempt_id"] in starts]
+                ends = {e["data"]["attempt_id"]: e["data"] for e in events
+                        if e["kind"] == "attempt_end" and e["data"]["attempt_id"] in starts}
+                attempts = [ends.get(aid, {}) for aid in starts]
+                usage, reported_usage = summarize_usage(attempts)
                 summary = dict(run_id=run_id, new_attempts=len(starts), reused_results=reused,
                                completed=completed, deferred_unavailable=deferred, not_reached=len(selected) - reached,
-                               known_outcomes=len(calls), usage=aggregate(
-                                   calls + [{"usage": read_usage(None)}] * (len(starts) - len(calls))),
-                               failures=failures, costs=[c["cost"] for c in calls])
+                               known_outcomes=len(ends), usage=usage, reported_usage=reported_usage,
+                               failures=failures, cost_estimates=summarize_costs(attempts))
                 store.append("run_end", summary)
-                print(json.dumps(summary))
+                print_run_summary(summary, config)
             return int(bool(failures))
     return 0
 

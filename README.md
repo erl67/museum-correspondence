@@ -96,7 +96,10 @@ From PowerShell, use the existing CMU inventory and local configuration.
 
 `-PlanOnly` lists the selected items without a Gemini request. `-ArchiveItem 86663` limits the
 queue to that source catalogue number. The batch skips completed items
-and resumes from saved results. Truncated responses stay pending and can use a higher
+and resumes from saved results. At the end of a transcription run, the console shows
+the token counts Gemini reported and how many attempts supplied each count. It shows
+a cost estimate when configured rates and sufficient token counts are available.
+Truncated responses stay pending and can use a higher
 output cap on the next run. See the [CMU guide](docs/cmu/README.md#run-or-inspect-a-batch)
 for configuration, retries, and where to find the exact prompt from a past attempt.
 Use `-Collection carnegie` to select the Andrew Carnegie intake after it joins the working inventory.

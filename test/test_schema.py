@@ -2,7 +2,7 @@ from copy import deepcopy
 import unittest
 from correspondence.provider import completion
 from correspondence.schema import date_interval, usable_date, validate_document, parse_response
-from correspondence.usage import read_usage, estimate, aggregate
+from correspondence.usage import aggregate, estimate, read_usage, summarize_costs, summarize_usage
 from .helpers import ROOT, document, response
 
 
@@ -101,12 +101,23 @@ class SchemaTests(unittest.TestCase):
         self.assertTrue(all(v is None for v in unknown.values()))
         self.assertIsNone(aggregate([{"usage": usage}, {"usage": unknown}])["total"])
         self.assertEqual(aggregate([])["total"], 0)
+        # A start without an end still counts, and a reported zero is known.
+        usage["cached"] = 0
+        totals, reported = summarize_usage([{"usage": usage}, {}])
+        self.assertIsNone(totals["cached"])
+        self.assertEqual(reported["cached"], {"tokens": 0, "attempts": 1})
+        self.assertEqual(reported["total"], {"tokens": 160, "attempts": 1})
 
     def test_cost_requires_explicit_rates_and_known_counters(self):
         usage = read_usage(response(self.doc))
         self.assertIsNone(estimate(usage, "m", None))
         rates = dict(model="m", currency="TEST", source="synthetic rates", as_of="2000-01-01",
                      input=1, cached=.1, output=2)
-        self.assertAlmostEqual(estimate(usage, "m", rates)["amount"], .000202)
+        cost = estimate(usage, "m", rates)
+        self.assertAlmostEqual(cost["amount"], .000202)
+        costs = summarize_costs([{"cost": cost}, {"cost": None},
+                                 {"cost": dict(cost, amount=0)}, {"cost": dict(cost, currency="OTHER")}])
+        self.assertEqual(costs["attempts"], 3)
+        self.assertEqual(costs["by_currency"], {"TEST": cost["amount"], "OTHER": cost["amount"]})
         usage["cached"] = None
         self.assertIsNone(estimate(usage, "m", rates))

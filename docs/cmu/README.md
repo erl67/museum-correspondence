@@ -146,7 +146,12 @@ that attempt. The request blob records the page labels, submitted-image checksum
 effective model settings. [Request and attempt records](../schema.md)
 
 An isolated 503 leaves the item pending after its retries. Three such items in a row pause
-the queue. The local quota can also pause a run. For an unknown outcome after an interruption,
+the queue. Retries count toward the local daily allocation, which is shared across runs on
+the same quota day. At the end of a run the console shows reported token subtotals with
+attempt counts, including when errors leave some usage unknown. If rates are absent, the
+cost line says the estimate is unavailable. [Usage and costs](../configuration.md#usage-and-costs)
+
+For an unknown outcome after an interruption,
 inspect the saved attempt before choosing `-RetryInterruptedItem <number>`. [Batch recovery](../drive-transcription.md#5-transcribe)
 
 The [archive reader](https://ericlaslo.com/birds/correspondence/) displays

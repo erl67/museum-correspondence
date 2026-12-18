@@ -2,6 +2,8 @@
 
 No price table is copied. Missing counters stay unknown, including cached/reasoning.
 """
+from collections import defaultdict
+from math import fsum
 
 
 def read_usage(response):
@@ -27,7 +29,27 @@ def estimate(usage, model, rates):
                 currency=rates["currency"], assumptions=rates, kind="estimate, not invoice")
 
 
+def summarize_usage(attempts):
+    """Return complete totals and reported subtotals with coverage for each field."""
+    totals, reported = {}, {}
+    for field in ("input", "output", "reasoning", "cached", "total"):
+        counts = [count for attempt in attempts
+                  if (count := (attempt.get("usage") or {}).get(field)) is not None]
+        subtotal = sum(counts)
+        totals[field] = subtotal if len(counts) == len(attempts) else None
+        reported[field] = dict(tokens=subtotal if counts else None, attempts=len(counts))
+    return totals, reported
+
+
 def aggregate(attempts):
-    fields = ("input", "output", "reasoning", "cached", "total")
-    return {key: sum(a["usage"][key] for a in attempts)
-            if all(a.get("usage", {}).get(key) is not None for a in attempts) else None for key in fields}
+    return summarize_usage(attempts)[0]
+
+
+def summarize_costs(attempts):
+    by_currency = defaultdict(list)
+    for attempt in attempts:
+        cost = attempt.get("cost")
+        if cost is not None:
+            by_currency[cost["currency"]].append(cost["amount"])
+    return dict(attempts=sum(len(amounts) for amounts in by_currency.values()),
+                by_currency={currency: fsum(amounts) for currency, amounts in by_currency.items()})

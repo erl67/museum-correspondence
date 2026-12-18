@@ -41,6 +41,9 @@ CATALOGUE_DATE_CORRECTIONS = {
     # The POWER Library Date field says 1011-04-14. Its title and the telegram's
     # Western Union receipt stamp both give April 14, 1911.
     'PowerLibrary_3NF8rrfVDh1lAS1eehlZ9XpZuGD': ('14 April 1911', '1911-04-14'),
+    # CMU item 86704 is catalogued as 7 October. Holland's dateline reads
+    # “Den 5. October, 1907.”, as recorded in the saved transcription.
+    'Diplodocus_box00002_fld00148_bdl0001_doc0001': ('5 October 1907', '1907-10-05'),
 }
 
 # The August 1, 4 and 7, 1906 letters identify Loeb as Secretary to the President.

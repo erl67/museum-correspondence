@@ -74,7 +74,9 @@ class CmuQueueTests(Workspace):
         transcribe(self.store, first, prepare_request(self.inventory, first, self.config), self.config,
                    lambda: FakeTransport([response(document(first['image_ids']))]), quota=quota, sleep=clock.sleep)
         answers = [ServiceError(503, headers={'Retry-After': '5'}) for _ in range(3)]
-        answers.append(response(document(second['image_ids'])))
+        success = response(document(second['image_ids']))
+        success['usage_metadata'].pop('cached_content_token_count')
+        answers.append(success)
         guides = {third['letter_id']: 'Fixture first guide', second['letter_id']: 'Fixture second guide'}
         fake, output, clock = self.run_queue([third, first, second], answers, self.config, guides)
         self.assertEqual(self.store.latest('run_start')['letter_ids'], [third['letter_id'], second['letter_id']])
@@ -86,6 +88,14 @@ class CmuQueueTests(Workspace):
         summary = self.store.latest('run_end')
         self.assertEqual((summary['new_attempts'], summary['completed'], summary['deferred_unavailable']), (4, 1, 1))
         self.assertIsNone(summary['usage']['total'])
+        self.assertEqual(summary['reported_usage']['total'], {'tokens': 160, 'attempts': 1})
+        self.assertEqual(summary['reported_usage']['cached'], {'tokens': None, 'attempts': 0})
+        self.assertEqual(summary['cost_estimates'], {'attempts': 0, 'by_currency': {}})
+        self.assertNotIn('costs', summary)
+        self.assertIn('Total 160 (1/4 attempts)', output)
+        self.assertIn('Cached input unknown (0/4 attempts)', output)
+        self.assertIn('Estimated cost unavailable (no rates configured).', output)
+        self.assertNotIn('null', output)
         self.assertEqual(read_json(self.config.quota_file)['models']['gemini/' + self.config.model]['attempts'], 5)
 
     def test_repeated_503s_pause_before_the_next_document(self):

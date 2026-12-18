@@ -124,11 +124,18 @@ backup before resuming. There is deliberately no automatic truncation/deletion c
 Attempt-end events contain input, output, reasoning, cached-input, total and billed-output
 counts where available. Reasoning is added to output for billed output once; cached input is
 a subset of input, not an additional count. Total is the provider's total, not a sum that
-double-counts cached input. Missing fields remain null. Aggregates with any unknown component
-remain unknown. Errors before usage arrives are not labelled zero-cost.
+double-counts cached input. The console shows each field's reported subtotal and the number
+of attempts that supplied it out of all starts in that run, including retries. A subtotal
+with partial coverage includes only the attempts that reported the field. If no attempt
+reports a field, its usage is unknown.
 
 `rates`, when explicitly supplied, must contain `model`, `currency`, `as_of`, `source`, and
 prices per million tokens named `input`, `cached`, `output` (including reasoning). The result
 is an estimate under those recorded assumptions, not an invoice or verified current price.
-Default costs are unknown. Local exports and cache hits generate zero new API attempts;
-historical revision usage stays separate from each run's new attempts.
+The console shows estimated subtotals per currency and how many attempts could be estimated.
+The default configuration leaves costs unknown.
+
+The `run_end` journal event keeps complete token totals in `usage` (null where incomplete),
+subtotals and coverage in `reported_usage`, and estimate coverage and subtotals by currency in
+`cost_estimates`. Each `attempt_end` retains its own usage and cost evidence. Local exports
+and cache hits generate zero new API attempts. Their historical usage belongs to the saved revision.

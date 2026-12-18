@@ -104,6 +104,9 @@ pages using `scripts/cmu_publication.py`. The working store retains the recorded
 The CMU transcription queue reads the journal and orders unfinished items across both collections
 by catalogue date. An isolated 503 after retries leaves its document pending. A sustained outage or
 quota stop pauses the queue with the saved progress available for the next run.
+The shared transcription CLI reports token subtotals with attempt coverage and summarizes
+available cost estimates by currency. Complete totals still require a count from every
+attempt. The journal retains per-attempt evidence. [Usage and costs](configuration.md#usage-and-costs)
 The December 15 audit found two responses truncated at the inherited 16,384-token cap.
 The active local configuration uses the full 65,536-token output cap with high thinking.
 Prompt `correspondence-1.2`

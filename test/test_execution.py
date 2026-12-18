@@ -74,6 +74,7 @@ class ExecutionTests(Workspace):
         self.assertTrue(self.store.latest('result')['stop_batch'])
         self.assertEqual(self.store.latest('run_end')['new_attempts'], 3)
         self.assertIsNone(self.store.latest('run_end')['usage']['total'])
+        self.assertIn('Token usage unavailable (no counts reported for 3 attempts).', output.getvalue())
 
     def test_format_correction_bounded_and_preserves_all_responses(self):
         bad = response(self.doc)
