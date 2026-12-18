@@ -35,6 +35,33 @@ indexed by their first two characters. Quoted phrases can require additional
 document reads. Broad searches, more distinct filter choices, and a greater
 share of transcribed records can still increase processing and transfer sizes.
 
+## Letter calendar
+
+The optional `calendar` entry in the version 2 manifest gives the first and
+last years per collection in `years` and a content-addressed index in `file`.
+Prepare a new data release to introduce it. A layout update alone leaves
+the controls hidden with an older manifest. A release without dated letters
+omits the entry.
+
+The builder uses the same dates and document types as the catalogue. It
+includes letters with a valid year, month and day, even when only scans are
+available. Partial dates, impossible dates, telegrams and other document
+types remain searchable in the catalogue. No missing day is inferred.
+The index records `[YYYYMMDD, collection position, browse row number]` for
+each letter, ordered by date and then archival ID. The collection position
+indexes `groups`. The `size` and `browse` fields reuse the directory's page
+size and file names. Row numbers and collection positions belong to the
+same release as the manifest.
+
+The catalogue uses the year ranges for its entry above **Explore by story**.
+The calendar code, styles and index load on opening the calendar or a dated
+letter. Only the visible months and up to two on each side have grids in
+the page. Browsing months and changing collections use the loaded index.
+A preview reuses a loaded row or fetches its browse page directly. Other
+letters on that page share the request. Previews use the existing summary
+or availability note and link to the archival ID. The scan and full text
+load when a reader opens the letter.
+
 ## Release maintenance
 
 - [cmu_publication.py](../../scripts/cmu_publication.py) projects public

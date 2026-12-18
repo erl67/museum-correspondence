@@ -12,7 +12,7 @@ import unicodedata
 
 from correspondence.storage import atomic_bytes
 
-ASSET = r'data/([a-f0-9]{2})/(?:pack|browse|route|filters|terms|match|directory|first|choices)-\1[a-f0-9]{62}\.json'
+ASSET = r'data/([a-f0-9]{2})/(?:pack|browse|route|filters|terms|match|directory|first|choices|calendar)-\1[a-f0-9]{62}\.json'
 PAGE = 64
 SCOPES = ('all', 'people', 'places', 'text', 'summary', 'specimen')
 
@@ -152,15 +152,22 @@ def publish_data(root, collections, rows, documents):
     manifest = dict(version=2, collections=collections, records=len(rows), pages=sum(r['scans'] for r in rows),
                     counts=counts, first=first, choices=asset(root, 'choices', data['choices']),
                     directory=asset(root, 'directory', directory))
+    if data['calendar']['days']:
+        # Reuse the existing browse files without a second trip for the search directory.
+        calendar = dict(data['calendar'], size=PAGE, browse=directory['browse'])
+        manifest['calendar'] = dict(file=asset(root, 'calendar', calendar), years=data['calendarYears'])
     files = inventory(manifest, directory, rows)
     atomic_bytes(root / 'manifest.json', json_bytes(manifest))
     return manifest, files
 
 
 def inventory(manifest, directory, rows):
-    return {manifest['directory'], manifest['choices'], *manifest['first'].values(), directory['filters'],
-            *directory['browse'], *directory['route'].values(), *directory['match'].values(),
-            *directory['terms'].values(), *(row['file'] for row in rows)}
+    files = {manifest['directory'], manifest['choices'], *manifest['first'].values(), directory['filters'],
+             *directory['browse'], *directory['route'].values(), *directory['match'].values(),
+             *directory['terms'].values(), *(row['file'] for row in rows)}
+    if 'calendar' in manifest:
+        files.add(manifest['calendar']['file'])
+    return files
 
 
 def load_records(root, manifest):

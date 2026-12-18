@@ -39,7 +39,7 @@ FROZEN_EXPORT = WORK / 'publication-viewer-snapshot.json'
 UPLOAD_PLAN = WORK / 'batch-website-upload.json'
 SUBPAGE = DIRECTORY
 SUBPAGE_FILES = tuple(f'{SUBPAGE}/{name}' for name in (
-    'index.html', 'catalogue.css', 'catalogue.js', 'archive-data.js', 'favicon.svg'))
+    'index.html', 'catalogue.css', 'catalogue.js', 'archive-data.js', 'calendar.js', 'calendar.css', 'favicon.svg'))
 SUBPAGE_SOURCE = PROJECT / 'website' / SUBPAGE
 READER = f'{LETTERS}/reader.js'
 READER_INDEX = f'{LETTERS}/index.html'

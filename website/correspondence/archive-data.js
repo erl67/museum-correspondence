@@ -8,7 +8,7 @@ const CMUArchive = (() => {
     .toString(16).padStart(2,'0');
 
   function json(path, stable = false) {
-    if (!stable && !/^data\/([a-f0-9]{2})\/(?:browse|route|pack|terms|match|filters|directory|choices|first)-\1[a-f0-9]{62}\.json$/.test(path)) {
+    if (!stable && !/^data\/([a-f0-9]{2})\/(?:browse|route|pack|terms|match|filters|directory|choices|first|calendar)-\1[a-f0-9]{62}\.json$/.test(path)) {
       throw new Error('Invalid archive asset');
     }
     if (!cached.has(path)) {
@@ -43,8 +43,8 @@ const CMUArchive = (() => {
     return path ? (await json(path))[id] ?? null : null;
   }
 
-  async function rows(numbers) {
-    const table = await directory();
+  async function rows(numbers, table = null) {
+    table ??= await directory();
     const pages = new Map();
     for (const n of numbers) {
       const page = Math.floor(n/table.size);

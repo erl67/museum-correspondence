@@ -1,5 +1,6 @@
 """Prepare the site's shared letter route for CMU records."""
 
+import json
 import re
 
 from scripts.cmu_collections import COLLECTIONS, LEGACY_COLLECTIONS
@@ -8,6 +9,19 @@ from scripts.cmu_collections import COLLECTIONS, LEGACY_COLLECTIONS
 DIRECTORY = 'correspondence'
 LETTERS = f'{DIRECTORY}/letters'
 ANALYTICS_PATH = f'/birds/{DIRECTORY}/'
+CALENDAR_EVENTS = {
+    'view': 'View full letter calendar',
+    'month': 'Change month in full calendar',
+    'preview': 'Preview a letter in full calendar',
+    'letter-open': 'Open a letter from full calendar',
+    'mini-use': 'Use the calendar beside a letter',
+    'mini-month': 'Change month in reader calendar',
+    'mini-preview': 'Preview a letter in reader calendar',
+    'mini-letter-open': 'Open a letter from reader calendar',
+    'mini-expand': 'Expand reader calendar to full calendar',
+    'collection-all': 'Show all collections in calendar',
+    **{f'collection-{key}': f'Show {config["label"]} in calendar' for key, config in COLLECTIONS.items()},
+}
 
 
 def replace_once(text, original, replacement):
@@ -76,14 +90,14 @@ def reader_index(text, collection_keys=LEGACY_COLLECTIONS, in_progress=()):
     text = replace_once(text, '<a href="../" data-analytics="navigation-correspondence">',
                         '<a id="archive-reader-shortcut" href="../" data-analytics="navigation-correspondence">')
     text, count = re.subn(r'<script src="\.\./\.\./assets/analytics\.js(?:\?v=\d+)?" defer>',
-                          '<script src="../analytics.js?v=2" defer>', text)
+                          '<script src="../analytics.js?v=4" defer>', text)
     if count != 1:
         raise ValueError('The website reader must load the shared analytics script exactly once.')
     text = replace_once(text, '<script src="./reader.js?',
-                        '<script src="../archive-data.js?v=8" defer></script>\n  <script src="./reader.js?archive=2&amp;')
+                        '<script src="../archive-data.js?v=9" defer></script>\n  <script src="./reader.js?archive=2&amp;')
     return replace_once(text, '<link rel="stylesheet" href="../../assets/birds.css">',
                         '<link rel="stylesheet" href="../../assets/birds.css">\n'
-                        '  <link rel="stylesheet" href="../catalogue.css?v=22">')
+                        '  <link rel="stylesheet" href="../catalogue.css?v=23">')
 
 
 def reader_analytics(text):
@@ -91,6 +105,13 @@ def reader_analytics(text):
                         for key, config in COLLECTIONS.items())
     anchor = f'    "{ANALYTICS_PATH}": "Correspondence archives",'
     text = replace_once(text, anchor, anchor + '\n' + records)
+    # Register only fixed actions and configured collection keys in the shared event allowlist.
+    events = '\n'.join(f'    "correspondence-calendar-{key}": {json.dumps(label)},'
+                       for key, label in CALENDAR_EVENTS.items())
+    events += '\n    "correspondence-letter-previous": "Open previous correspondence record",'
+    events += '\n    "correspondence-letter-next": "Open next correspondence record",'
+    anchor = '    "correspondence-letter-view": "Open letter",'
+    text = replace_once(text, anchor, anchor + '\n' + events)
     return replace_once(text, '      page(here);',
                         '      const pendingLetter = reader === "correspondence" && (here.searchParams.has("letter") ||\n'
                         '        here.searchParams.get("folder") === "Diplodocus and Earl Douglass");\n'

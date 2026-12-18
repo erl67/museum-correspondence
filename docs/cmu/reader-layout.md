@@ -47,15 +47,15 @@ The [data guide](archive-data.md) covers first pages, ID lookup, filtering and c
 | [catalogue.css](../../website/correspondence/catalogue.css) | Shared reader styling and the redesign scoped under `body.archiveExplorer`. Keep the older reader usable. |
 | [catalogue.js](../../website/correspondence/catalogue.js) | Explorer, filters, story selections, specimen references, record details, navigation, page pairing, zoom and transcription display |
 | [archive-data.js](../../website/correspondence/archive-data.js) | Manifest, index and record reads, term postings, archive membership check for legacy bookmarks |
+| [calendar.js](../../website/correspondence/calendar.js) and [calendar.css](../../website/correspondence/calendar.css) | Scrolling calendar, activity chart, reader month and shared letter previews. `catalogue.js` loads both files and handles record links and browser history. |
 | [favicon.svg](../../website/correspondence/favicon.svg) | Fossil Mount browser tab icon for Explorer and Page Pairs |
 
 The favicon and the [source designs](../../website/correspondence/favicon-options/)
 carry `CC0-1.0` notices in their source files. To switch designs, replace
 `favicon.svg` and bump its version in `index.html`.
 
-The standalone mockups were design references. They contain a small sample
-and embedded media. The four working files above already implement the
-chosen design using real records. No mockup, old website mirror, exported
+The standalone mockups were design references. The reader files above implement
+the chosen design using real records. No mockup, old website mirror, exported
 HTML or ZIP is a runtime dependency. Preserve concurrent work, especially
 the existing Andrew Carnegie and publishing changes. The owner wants layout
 changes kept separate from transcription, rights, relationship and export work.
@@ -72,6 +72,12 @@ changes kept separate from transcription, rights, relationship and export work.
   and document type. Keep quoted phrases, pagination, the random transcribed
   letter button, URL state and return to the filtered results. Full-text
   search uses term indexes and checks candidate records for phrases.
+- Keep **Explore by date** above the stories. The calendar follows the chosen
+  collections across years. It opens where the most collections overlap,
+  favoring the busiest month, or restores the month from `?calendar=YYYY-MM`.
+  The reader month uses the same colors and previews. Its heading opens
+  the full calendar. Both views split dates with several letters into up to
+  three bands and let readers page through every letter on that day.
 - Keep **Explore by story** visible, with chronological routes, context
   and onward reading. Put **Licensing & attribution** in the footer. The
   reader offers **Letter details** or **Record details** at the bottom.
@@ -100,6 +106,36 @@ changes kept separate from transcription, rights, relationship and export work.
   Old individual bookmarks enter the folder reader. Only IDs present in the
   archive move on to Page Pairs. See the [Bird Projects handoff](../bird-projects-handoff.md)
   for the two site roots, source files and publication boundaries.
+
+## Calendar events in GoatCounter
+
+The header and footer share Previous and Next record controls. The footer
+also opens the full calendar at the letter's month when a date is available.
+Search and filters carry across the archive, letters and both calendars.
+The calendar plots only dated letters in the current results.
+Successful Previous and Next actions report `correspondence-letter-previous`
+and `correspondence-letter-next` once per navigation, from either set of controls.
+
+Look for `correspondence-calendar-` in Events. Both calendars use the existing
+GoatCounter script. [cmu_reader.py](../../scripts/cmu_reader.py) registers
+the fixed names and titles at release time. The table omits the common prefix.
+
+| Full calendar | Reader calendar | What counts |
+| --- | --- | --- |
+| `view` | | Opening or returning to the full calendar, including direct links. Changing collections or restoring a calendar behind an open letter does not add a view. |
+| | `mini-use` | First interaction with the small calendar on a given reader visit. Simply loading a letter does not count. |
+| `preview` | `mini-preview` | A loaded preview stays open for 400 ms after a hover, or the reader selects it directly. Pinning an already counted preview adds no second hit. |
+| `letter-open` | `mini-letter-open` | A letter selected in a preview opens successfully. For a new tab or window the original tab counts the request when the link is activated. |
+| `month` | `mini-month` | A change of displayed month. Rapid changes within 350 ms of one another count once. Initial layout and resizing are excluded. |
+| `collection-all`, `collection-diplodocus`, `collection-douglass`, `collection-carnegie` | | A switch to the named collection tab. Selecting the active tab again adds no hit. |
+| | `mini-expand` | Selecting the month heading to open the full calendar. |
+
+These are aggregate actions. One visitor can contribute several. The existing
+`correspondence-letter-view` total already includes letters opened through
+either calendar. Keep the source counts separate from that total. The event
+labels use only actions and configured collections. They omit letter dates,
+letter titles, correspondent fields, record IDs and search terms. The shared
+script handles opt-outs on both domains.
 
 ## What the layout adds to the records
 
@@ -187,6 +223,8 @@ identifications. These labels add no verified relationship to the store.
   Also check the UI in a browser. Try
   Chicago, “one huge fellow”, German translations, a scan-only item, a
   source-only item, story navigation, the older reader and archive bookmarks.
+  Check collection filters, dates with multiple letters, the month arrows,
+  touch previews and returning from a letter to the same calendar position.
   Verify title navigation, the full summary in the reader and Details, citation
   copy, zoom and back navigation at desktop and phone widths. The staged
   archive uses the website preview’s original-letter catalogue and scans.
@@ -198,7 +236,9 @@ identifications. These labels add no verified relationship to the store.
   rebuilds from source and transfers the scripts, styles and favicon before the two
   entry pages. The shared reader wrapper is generated by
   [cmu_reader.py](../../scripts/cmu_reader.py). Preserve its legacy behavior.
-- Build the current eight layout files
+- The first calendar release needs a [new date index](archive-data.md#letter-calendar)
+  from a data build. Later presentation changes can use `-PublishLayout`.
+- Build the current ten layout files
   with the publisher. Both release modes read the original reader templates and
   analytics from the website checkout. Keep its path changes together with this
   project. Bump affected asset versions when editing.

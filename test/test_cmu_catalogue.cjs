@@ -12,7 +12,7 @@ const context = vm.createContext({URL, URLSearchParams, location, document: {cur
 vm.runInContext(fs.readFileSync(path.join(directory, 'archive-data.js'), 'utf8'), context);
 vm.runInContext(fs.readFileSync(path.join(directory, 'catalogue.js'), 'utf8').replace(/start\(\);\s*$/, '{}'), context);
 
-const {catalogueEntry, googleTranslatePage, languageOptions, filtered, pageLink, recordSummary} = context;
+const {catalogueEntry, googleTranslatePage, languageOptions, filtered, pageLink, recordSummary, adjacentNumbers} = context;
 const multilingual = catalogueEntry({
   collection: 'douglass', sender: 'Earl Douglass', recipient: 'W.J. Holland', date: '6 April 1909',
   genre: 'correspondence', node: 87226, scans: 3, has_text: true, languages: ['Spanish', 'English'],
@@ -56,6 +56,114 @@ test('ID lookup requests one route and never needs the filter table or full cata
   assert.equal((await api.read(row)).letter.letter_id,id);
   assert.equal(requests.length,5);
   assert.throws(()=>api.json('../manifest.json'),/Invalid archive asset/);
+});
+
+test('a calendar hover needs only its browse page and repeated visits share it', async () => {
+  const file='data/aa/browse-'+'a'.repeat(64)+'.json';
+  const requests=[];
+  const local=vm.createContext({URL,document:{currentScript:{src:new URL('archive-data.js',location)}},
+    fetch:async url=>{
+      requests.push(url.href);
+      return {ok:true,json:async()=>[{id:'A'},{id:'B'}]};
+    }});
+  vm.runInContext(fs.readFileSync(path.join(directory,'archive-data.js'),'utf8'),local);
+  const archive=vm.runInContext('CMUArchive',local);
+  const table={size:64,browse:[null,file]};
+  const [[first],[second]]=await Promise.all([archive.rows([64],table),archive.rows([65],table)]);
+  assert.equal(first.id,'A');
+  assert.equal(second.id,'B');
+  assert.equal((await archive.rows([64],table))[0],first);
+  assert.deepEqual(requests,[new URL(file,location).href]);
+  await assert.rejects(archive.rows([64],{size:64,browse:[null,'../manifest.json']}),/Invalid archive asset/);
+});
+
+test('calendar analytics counts visible entries and distinguishes both sources of letter opens', async t => {
+  const {calendarUsage}=await import('../website/correspondence/calendar.js');
+  t.mock.timers.enable({apis:['setTimeout']});
+  const events=[];
+  const usage=calendarUsage({event: key=>events.push(key)});
+  usage.screen('reader'); // Direct record, including a calendar restored behind it.
+  usage.screen('calendar');
+  usage.action('full','collection-douglass');
+  usage.screen('calendar'); // Changing the collection keeps the same view.
+  usage.preview('full',true);
+  usage.screen('reader','full');
+  usage.preview('mini',true);
+  usage.preview('mini',true); // Another letter on the same day.
+  usage.screen('reader','mini');
+  usage.action('mini','expand');
+  usage.screen('calendar');
+  usage.screen('archive');
+  usage.screen('calendar');
+  assert.deepEqual(events,[]); // Rendering never waits for the tracker.
+  t.mock.timers.tick(1);
+  assert.deepEqual(events,[
+    'view','collection-douglass','preview','letter-open','mini-use','mini-preview',
+    'mini-preview','mini-letter-open','mini-use','mini-expand','view','view'
+  ].map(name=>'correspondence-calendar-'+name));
+});
+
+test('calendar analytics skips fleeting previews and combines rapid month changes', async t => {
+  const {calendarUsage}=await import('../website/correspondence/calendar.js');
+  t.mock.timers.enable({apis:['setTimeout']});
+  const events=[];
+  const usage=calendarUsage({event: key=>events.push(key)});
+  usage.preview('full',false);
+  t.mock.timers.tick(350);
+  usage.cancelPreview();
+  t.mock.timers.tick(500);
+  assert.deepEqual(events,[]);
+  usage.preview('full',false);
+  t.mock.timers.tick(450);
+  usage.confirmPreview(); // Pinning an already counted preview.
+  usage.preview('full',false);
+  usage.confirmPreview(); // Opening a letter before the dwell time.
+  usage.confirmPreview();
+  for(let i=0;i<100;i++)usage.action('full','month');
+  usage.action('mini','month');
+  usage.action('mini','month');
+  t.mock.timers.tick(200);
+  assert.deepEqual(events,['preview','preview','mini-use'].map(name=>'correspondence-calendar-'+name));
+  t.mock.timers.tick(500);
+  assert.deepEqual(events.slice(3),['correspondence-calendar-month','correspondence-calendar-mini-month']);
+  const disabled=calendarUsage();
+  disabled.screen('calendar');
+  disabled.preview('mini',true);
+  disabled.action('mini','month');
+  t.mock.timers.tick(1000);
+  assert.equal(events.length,5);
+});
+
+test('calendar day positions, navigation and month totals follow the selected collections', async () => {
+  const {calendarSelection}=await import('../website/correspondence/calendar.js');
+  const index={groups:['douglass','diplodocus','carnegie'],
+    days:[[18991231,0,7],[19000101,1,2],[19000101,2,4],[19000101,1,10],[19080101,0,0]]};
+  const all=calendarSelection(index,index.groups);
+  assert.deepEqual(all.order,[7,2,4,10,0]);
+  assert.deepEqual(all.days.get('1900-01-01').map(r=>r.key),['diplodocus','carnegie','diplodocus']);
+  assert.equal(all.best,1900*12);
+  assert.equal(all.totals.get(all.best).groups.get('diplodocus'),2);
+  assert.equal(all.hi-all.lo,97);
+  const subset=calendarSelection(index,['douglass','carnegie']);
+  assert.deepEqual(subset.order,[7,4,0]);
+  assert.deepEqual(subset.days.get('1900-01-01'),[{key:'carnegie',number:4}]);
+  assert.equal(calendarSelection(index,[]).days.size,0);
+  const only=calendarSelection(index,['diplodocus']);
+  assert.equal(only.lo,only.hi);
+  assert.deepEqual(only.order,[2,10]);
+  const matched=calendarSelection(index,['diplodocus','carnegie'],new Set([0,4,10]));
+  assert.deepEqual(matched.order,[4,10]);
+  assert.equal(matched.totals.get(matched.best).count,2);
+  assert.equal(calendarSelection(index,index.groups,new Set()).order.length,0);
+});
+
+test('record navigation stays inside the results even from a related record outside them', () => {
+  const adjacent = (pool, record) => Array.from(adjacentNumbers(pool, record, 8, 9));
+  assert.deepEqual(adjacent([1,3,5],3),[1,5]);
+  assert.deepEqual(adjacent([1,3,5],12),[5,1]);
+  assert.deepEqual(adjacent([],12),[]);
+  assert.deepEqual(adjacent([12],12),[]);
+  assert.deepEqual(adjacent(null,12),[8,9]);
 });
 
 test('language choices are alphabetical and no language is required by default', () => {

@@ -1,0 +1,200 @@
+/* Letter calendar and Page Pairs month navigation */
+:is(.calendar,.letterPop,.miniCalendar) .dot {display:inline-block;background:var(--mark,#805790);width:12px;height:12px;border-radius:2.5px;flex:none}
+:is(.calendar,.letterPop,.miniCalendar) .visuallyQuiet {clip-path:inset(50%);overflow:hidden;width:1px;height:1px;position:absolute}
+.calendar {--side:clamp(15px,1.85vw,29px);--calspace:clamp(17px,4.9vw,85px);--row:clamp(39px,3.12vw,49px)}
+.calendar .calWrap {width:min(100% - 2 * var(--calspace),1370px);margin:auto}
+.calendar .calBanner {background:#f5e6d3;border-bottom:1px solid #e5d6c5}
+.calendar .calBanner .calWrap,.calTitle,.calActions,.dateJump,.calendar .turn,.monthHeading,.calendar .ctabs .calWrap,
+.popHead,.popFoot,.pageLetters,.miniHead {display:flex;align-items:center}
+.calendar .calBanner .calWrap {gap:18px;justify-content:space-between;padding-block:24px}
+.calendar .calTitle {gap:11px 24px;flex-wrap:wrap;align-items:baseline}
+body.archiveExplorer .calendar .calTitle h1 {font:400 clamp(42px,3.65vw,54px)/1.1 var(--serif);letter-spacing:-.044em;color:#482b20}
+.calendar .coverage {color:#745743;font-size:15px;white-space:nowrap}
+.calendar .coverage b {font-weight:600;margin:0 5px}
+.calendar .calActions {gap:18px}
+.calendar .turn {gap:7px}
+.calendar .dateJump {position:relative;gap:10px;white-space:nowrap}
+.calendar .dateJump svg:last-of-type {width:16px;height:16px}
+.calendar .dateJump select {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.calendar .dateJump:focus-within {outline:3px solid #b05b19;outline-offset:3px}
+body.archiveExplorer .calendar .calActions :is(.dateJump,.dateArrow) {height:43px;border-radius:6px;border:1px solid #baa087;color:#6b361e;background:#fffaf366;font-size:15px;font-weight:560}
+.calendar .calActions .dateJump {padding:7px 13px}
+.calendar .dateArrow {width:43px;height:43px}
+body.archiveExplorer .calendar .calActions :is(.dateJump,.dateArrow:not(:disabled)):hover {border-color:#8a573d;background:#fffdf9}
+.calendar .ctabs {border-bottom:1px solid #dcded3;background:#fffef9}
+.calendar .ctabs .calWrap {gap:clamp(26px,4.3vw,74px)}
+body.archiveExplorer .calendar .ctabs button {gap:10px;min-height:56px;font-size:16px;color:#425249;position:relative;font-weight:520}
+body.archiveExplorer .calendar .ctabs button[aria-pressed=true] {font-weight:650;color:var(--rust)}
+body.archiveExplorer .calendar .ctabs button[aria-pressed=true]::after {content:"";position:absolute;bottom:-1px;left:0;right:0;height:3px;background:var(--rust)}
+body.archiveExplorer .calendar .ctabs button:hover {color:var(--rust)}
+.calendar .calBody {padding-top:32px;padding-bottom:30px}
+.calendar .months {overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;cursor:grab;user-select:none;-webkit-user-select:none}
+.calendar .months::-webkit-scrollbar {display:none}
+.calendar .months.dragging {scroll-snap-type:none;cursor:grabbing}
+.calendar .months.dragging * {cursor:grabbing}
+.calendar .monthsInner {display:flex;align-items:stretch;isolation:isolate}
+.calendar .monthSlot {flex:none;width:var(--slot);scroll-snap-align:start}
+.calendar .months {margin-inline:calc(-1 * var(--side))}
+.calendar .monthSlot {position:relative;padding-inline:var(--side);min-height:calc(6 * var(--row) + 97px)}
+.calendar .monthSlot::before {position:absolute;content:"";left:0;width:1px;top:4px;bottom:0;background:#dadfd3}
+.calendar .months {mask-image:linear-gradient(to right,transparent 1px,black 2px,black calc(100% - 2px),transparent calc(100% - 1px))}
+.calendar .monthHeading {justify-content:space-between;align-items:baseline;gap:8px;padding:0 0 18px}
+body.archiveExplorer .calendar .monthHeading h2 {font:400 clamp(26px,2.18vw,34px)/1.16 var(--serif);letter-spacing:-.025em}
+.calendar .monthHeading h2 span {color:#78644e}
+.calendar .monthHeading>span {color:var(--dim);font-size:14px;font-variant-numeric:tabular-nums}
+:is(.calendar,.miniCalendar) .dateGrid {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;align-content:start;font-variant-numeric:tabular-nums}
+.calendar .dateGrid {grid-template-rows:22px repeat(6,var(--row))}
+:is(.calendar,.miniCalendar) .dayName {display:flex;align-items:center;justify-content:center;font-size:11.5px;text-transform:uppercase;color:#5a6c62;font-weight:640;letter-spacing:.085em;margin-bottom:3px}
+body.archiveExplorer :is(.calendar,.miniCalendar) :is(.letterDate,.emptyDate) {position:relative;height:var(--row);border-radius:5px;font-size:15px;display:flex;align-items:center;justify-content:center}
+:is(.calendar,.miniCalendar) .emptyDate {background:#f0f0e8;color:#656f64;font-weight:430}
+body.archiveExplorer :is(.calendar,.miniCalendar) .letterDate {color:#fff;font-weight:625;isolation:isolate;touch-action:manipulation}
+body.archiveExplorer :is(.calendar,.miniCalendar) .letterDate:is(:hover,.viewing,[aria-current]) {box-shadow:0 0 0 2px #fcfbf6,0 0 0 4px #143e36;z-index:1;color:white}
+:is(.calendar,.miniCalendar) .bands {position:absolute;inset:0;display:flex;flex-direction:column;gap:1.5px;border-radius:inherit;overflow:hidden;z-index:-1}
+:is(.calendar,.miniCalendar) .bands b {background:var(--mark,#805790);flex:1}
+:is(.miniCalendar,.calendar) .bands b:first-child {flex:2.2}
+:is(.miniCalendar,.calendar) .plural:not(.crowded) .num {transform:translateY(-29%)}
+:is(.miniCalendar,.calendar) .crowded .num {transform:translateY(-42%)}
+:is(.miniCalendar,.calendar) .crowded .bands b:first-child {flex:3}
+:is(.miniCalendar,.calendar) .multiplicity {position:absolute;right:3px;bottom:2px;display:flex;align-items:center;justify-content:center;background:#fffdf6;color:#173f36;border-radius:50%;width:15px;height:15px;font-size:10.5px;line-height:1;font-weight:700}
+.calendar .rangeBox {margin-top:24px;position:relative;padding-bottom:27px}
+.calendar .chart {width:100%;height:49px;display:flex;gap:1.7px;align-items:flex-end;border-bottom:1px solid #a5b0a7}
+.calendar .chart>div {flex:1;display:flex;flex-direction:column-reverse;overflow:hidden;border-radius:1.7px 1.7px 0 0;opacity:.72}
+.calendar .chart b {background:var(--mark)}
+.calendar .axis {font-size:12.5px;font-variant-numeric:tabular-nums;color:#55645a;position:relative;margin-top:8px;height:0}
+.calendar .axis>span {position:absolute;transform:translateX(-50%)}
+.calendar .axis>span:first-child {transform:none}
+.calendar .axis>span:last-child {transform:translateX(-100%)}
+.calendar .rangeBox input[type=range] {appearance:none;opacity:0;position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:ew-resize}
+.calendar .rangeBox:focus-within {outline:2px solid #b05b19;outline-offset:4px}
+.calendar .thumb {width:15px;background:rgba(253,250,240,.42);border:2px solid #153e35;transform:translateX(-50%);top:0;height:52px;border-radius:3px;position:absolute;box-shadow:0 0 0 1px #fcfbf6}
+.calendar .thumb::after {content:"";width:2px;height:13px;box-shadow:3px 0 0 #fffcf6;position:absolute;top:18px;left:3px;background:#fffcf6}
+.calendar .thumb::before {content:"";position:absolute;inset:13px -2px;background:#153e35;border-radius:2px}
+.calendar .calFoot {display:grid;grid-template-columns:minmax(0,1fr) min(15rem,100%);align-items:center;gap:8px;margin:14px 0 0;font-size:13.5px;color:#576560}
+.calendar .nextActive {background:var(--softgreen);border-radius:4px;block-size:34px;padding:0 9px;font-size:14px;white-space:nowrap}
+.calendar .nextActive:disabled {visibility:hidden}
+.letterPop .popHead,.letterPop .popFoot {justify-content:space-between;gap:10px}
+body.archiveExplorer .letterPop .letterLink {display:flex;align-items:flex-start;flex-direction:column;text-align:left;line-height:1.4;gap:0;overflow-wrap:anywhere;justify-content:flex-start;width:100%;color:var(--text)}
+.letterPop .keyLine {font:660 11.5px/1.4 system-ui;letter-spacing:.107em;text-transform:uppercase;display:flex;align-items:center;gap:8px;color:#465248}
+.letterPop .keyLine .dot {width:10px;height:10px}
+.letterPop .letterName {font:400 clamp(25px,2.01vw,31px)/1.16 var(--serif);color:#432c20;letter-spacing:-.025em;margin:9px 0}
+.letterPop .letterName i {font-size:.87em;color:#965739}
+.letterPop .letterName>span {display:inline-block;max-width:100%;vertical-align:baseline}
+.letterPop .letterWords {font-size:15px;line-height:1.55;color:#4f4639;font-weight:430;margin-bottom:17px}
+.letterPop .openWords {display:flex;align-items:center;gap:10px;font-weight:630;font-size:14px;color:#154c3e;margin-top:auto}
+.letterPop .letterLink:hover .openWords {text-decoration:underline;text-underline-offset:4px}
+.letterPop .pageLetters {gap:8px;font-weight:560;white-space:nowrap;font-size:13px;font-variant-numeric:tabular-nums}
+body.archiveExplorer .letterPop .pageLetters .dateArrow {width:29px;height:29px;background:#fffefa8a;border:1px solid #b9b7a3;border-radius:5px}
+.letterPop .pageLetters .dateArrow:hover {background:#fffefa}
+.letterPop .pageLetters svg {width:15px;height:15px}
+/* Date popover */
+body.archiveExplorer .letterPop {position:fixed;z-index:99;width:min(334px,100% - 18px);background:#fffefa;border:1px solid #bbc6b6;box-shadow:0 8px 30px #2133212e,0 1px 5px #21332114;color:#263f36;border-radius:9px;max-height:calc(100dvh - 16px);isolation:isolate}
+.letterPop::before {content:"";width:13px;height:13px;position:absolute;z-index:-1;transform:rotate(45deg);background:#fffefa;border:solid #bbc6b6;border-width:0}
+.letterPop[data-side=left]::before {top:calc(var(--pin-y) - 7px);left:-7px;border-width:0 0 1px 1px}
+.letterPop[data-side=right]::before {top:calc(var(--pin-y) - 7px);right:-7px;border-width:1px 1px 0 0}
+.letterPop[data-side=top]::before {left:calc(var(--pin-x) - 7px);top:-7px;border-width:1px 0 0 1px}
+.letterPop[data-side=bottom]::before {left:calc(var(--pin-x) - 7px);bottom:-7px;border-width:0 1px 1px 0}
+.letterPop .popHead {margin:0 17px;border-bottom:1px solid #e1e2d7;padding:9px 0 8px;font-size:14px;font-weight:580}
+body.archiveExplorer .letterPop .closePop {width:26px;height:26px;border-radius:4px;margin-right:-5px}
+.letterPop .closePop:hover {background:#eceee6}
+body.archiveExplorer .letterPop .letterLink {padding:15px 17px 17px}
+.letterPop .letterName {font-size:22px;margin:7px 0;color:#1b4237;text-wrap:balance}
+.letterPop .letterWords {font-size:14px;line-height:1.46;margin-bottom:12px}
+.letterPop .openWords {color:#863819}
+.letterPop .popFoot {border-top:1px solid #e0dfd1;min-height:47px;padding:8px 17px;color:#4d5d53;font-size:13px}
+@media (max-height:445px) {
+ body.archiveExplorer .letterPop {overflow:auto}
+}
+/* Page Pairs miniature */
+.miniCalendar .miniHead {justify-content:space-between;margin-bottom:6px}
+body.archiveExplorer #gallery .miniCalendar .miniHead .dateArrow {height:28px;width:28px;border-radius:4px}
+.miniCalendar .miniHead .dateArrow:hover {background:#eeeade}
+body.archiveExplorer #gallery .miniCalendar .miniHead [data-expand] {font:400 18px/1.15 var(--serif);gap:6px;letter-spacing:-.016em}
+body.archiveExplorer #gallery .miniCalendar .miniHead [data-expand] svg {width:13px;height:13px}
+.miniCalendar .dateGrid {gap:3px}
+.miniCalendar .dayName {font-size:10.5px;margin-bottom:1px;line-height:1.4}
+body.archiveExplorer #gallery .miniCalendar .dateGrid :is(.emptyDate,.letterDate) {font-size:12px;line-height:1;border-radius:3px}
+.miniCalendar .bands {gap:1px}
+.miniCalendar .plural .num {font-size:11px;text-shadow:0 1px 1px #0004}
+.miniCalendar .crowded .bands b:first-child {flex:4}
+.miniCalendar .crowded .num {transform:translateY(-34%)}
+body.archiveExplorer #gallery .miniCalendar .dateGrid .letterDate[aria-current=date] {box-shadow:0 0 0 1px #fff,0 0 0 3px #412517;z-index:2}
+@media(max-width:1140px) {
+ .calendar .calTitle {gap:6px 18px}
+ .calendar .coverage {font-size:14px}
+}
+@media(max-width:940px){
+ .calendar {--calspace:24px}
+ .calendar .ctabs .calWrap {justify-content:space-between;gap:14px}
+ .calendar .calTitle {display:block}
+ .calendar .coverage {display:block;margin-top:6px}
+ body.archiveExplorer .calendar .ctabs button {font-size:15px;min-height:50px}
+ .calendar .calBanner .calWrap {padding:19px 0}
+ .calendar .calBody {padding:23px 0}
+ .calendar .calActions {gap:8px}
+ .calendar .calActions .dateJump {padding-inline:11px}
+}
+@media(max-width:760px){
+ body.archiveExplorer.withCalendar header .row {min-height:58px}
+ body.archiveExplorer.withCalendar header .wordmark {gap:8px;font-size:20px}
+ body.archiveExplorer.withCalendar header .wordmark img {width:35px}
+ body.archiveExplorer #closeCalendar {font-size:13px;gap:5px}
+ body.archiveExplorer #closeCalendar svg {width:16px}
+ .calendar {--calspace:17px;--row:44px;--side:12px}
+ .calendar .coverage {font-size:13px}
+ body.archiveExplorer .calendar .calTitle h1 {font-size:34px}
+ body.archiveExplorer .calendar .ctabs button {font-size:13px;gap:6px}
+ .calendar .dot {height:10px;width:10px}
+ .calendar .calFoot {font-size:13px}
+ body.archiveExplorer #gallery .miniCalendar .dateGrid :is(.emptyDate,.letterDate) {font-size:14px}
+}
+@media(max-width:635px) {
+ .calendar .calBanner .calWrap {flex-wrap:wrap;gap:16px;padding:16px 0}
+ .calendar .calTitle {width:100%;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between}
+ .calendar .calActions {width:100%;justify-content:space-between}
+ .calendar .ctabs .calWrap {display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+ body.archiveExplorer .calendar .ctabs button {font-size:14px;min-height:41px}
+ body.archiveExplorer .calendar .ctabs button[aria-pressed=true]::after {height:2px}
+ .calendar .calBody {padding:20px 0}
+ .calendar .calActions .dateJump {flex:1;justify-content:center}
+ body.archiveExplorer .calendar .calActions :is(.dateJump,.dateArrow) {height:39px;font-size:14px}
+ .calendar .turn {gap:6px}
+ .calendar .rangeBox {margin-top:16px}
+ .calendar .chart {height:39px}
+ .calendar .thumb {height:42px}
+ .calendar .thumb::before {inset:8px -2px}
+ .calendar .thumb::after {top:13px}
+ .calendar .calFoot {grid-template-columns:minmax(0,1fr);margin-top:11px}
+ .calendar .nextActive {width:min(15rem,100%);justify-self:end}
+ .calendar .monthHeading {padding-bottom:14px}
+ body.archiveExplorer.withCalendar header .wordmark {font-size:18px;white-space:normal}
+ .calendar .dateGrid {gap:4px}
+}
+@media(max-width:465px){
+ body.archiveExplorer.withCalendar header .row {gap:9px}
+ body.archiveExplorer.withCalendar header .wordmark {font-size:17px;line-height:1.1}
+ body.archiveExplorer.withCalendar header .wordmark img {width:29px}
+ body.archiveExplorer #closeCalendar {white-space:nowrap;font-size:12px}
+ .calendar .calTitle {display:block}
+ .calendar .coverage {display:block;margin-top:5px}
+ .calendar .axis {font-size:11.75px}
+ .calendar .dayName {font-size:10px}
+ body.archiveExplorer .calendar .ctabs button {font-size:13px}
+ .calendar .dateJump span {font-size:inherit}
+}
+@media(max-width:365px) {
+ .calendar {--calspace:12px}
+ .calendar .ctabs .calWrap {gap:0 4px}
+ body.archiveExplorer .calendar .ctabs button {font-size:12.5px}
+}
+@media(pointer:coarse) {
+ body.archiveExplorer .letterPop .pageLetters .dateArrow {height:36px;width:36px}
+ body.archiveExplorer .letterPop .closePop {height:33px;width:33px}
+ body.archiveExplorer #gallery .miniCalendar .miniHead .dateArrow {height:37px;width:37px}
+}
+.letterPop a.letterLink {text-decoration:none}
+.letterPop .popStatus {padding:18px;font-size:.9rem}
+.letterPop .popStatus button {margin-left:7px}
+.letterPop .retry {text-decoration:underline}
+.letterPop .popBody {overflow:auto;max-height:calc(100dvh - 135px)}
+.calendar .dateGrid .letterDate,.miniCalendar .dateGrid .letterDate {scroll-margin:6px}
+@media (prefers-reduced-motion:reduce){.calendar .months {scroll-behavior:auto}}

@@ -116,6 +116,15 @@ function pageLink(filters, page) {
   return url;
 }
 
+function adjacentNumbers(pool, number, previous, next) {
+  if (!pool) return previous === number && next === number ? [] : [previous, next];
+  const length = pool.length;
+  if (!length || (length === 1 && pool[0] === number)) return [];
+  const i = pool.indexOf(number);
+  if (i === -1) return [pool.at(-1), pool[0]];
+  return [pool[(i + length - 1) % length], pool[(i + 1) % length]];
+}
+
 function recordSummary(record, letter) {
   if (record.editorialSummary) return record.editorialSummary;
   const summary = letter?.summary?.trim();
@@ -328,6 +337,13 @@ const featured=Object.keys(guides)
 const rank=r=>{const idx=featured.indexOf(r.id);return idx<0?(r.item.has_text?100:101):idx}
 const chronological=(a,b)=>a.sort.localeCompare(b.sort)||a.id.localeCompare(b.id)
 
+// The catalogue sort key uses sentinel months and days for imprecise dates.
+function datedLetter(r){
+ if(!r.letter||!/^\d{4}-\d{2}-\d{2}$/.test(r.sort))return false
+ const day=new Date(r.sort+'T00:00:00Z')
+ return Number.isFinite(+day)&&day.toISOString().slice(0,10)===r.sort
+}
+
 async function start(){
  try{
   const manifest=await CMUArchive.manifest()
@@ -360,7 +376,6 @@ const icons={
  specimen:'M8 6H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h15a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-4M6 11h11M6 15h6M9 3h5v4H9z'
 }
 const I=(k,c='')=>`<svg aria-hidden="true" class="${c}" viewBox="0 0 24 24"><path d="${icons[k]}"/></svg>`
-$$('[data-i]').forEach(el=>el.outerHTML=I(el.dataset.i))
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const ext=(href,label,c='inline')=>`<a class="${c}" target="_blank" rel="noopener noreferrer" href="${esc(href)}">${label} ${I('ext')}</a>`
 function specimenLink(id){
@@ -380,6 +395,8 @@ const paths=[
 const options=(pairs)=>pairs.map(([v,k])=>`<option value="${esc(v)}">${esc(k)}</option>`).join('')
 
 Object.assign(icons,{
+ forward:'M3 12h18m-7-7 7 7-7 7',open:'M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6',
+ date:'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 3v5m10-5v5M3 10h18M8 14h.2m3.8 0h.2m3.8 0h.2M8 17h.2m3.8 0h.2',
  back:'M20 12H4M11 5l-7 7 7 7',prev:'M15 5l-7 7 7 7',plus:'M5 12h14M12 5v14',minus:'M5 12h14',
  fit:'M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5 M8 8h8v8H8z',
  wide:'M3 5v14m18-14v14M7 12h10m-7-3-3 3 3 3m4 0 3-3-3-3',
@@ -390,6 +407,7 @@ Object.assign(icons,{
  down:'M5 9l7 7 7-7',up:'M5 15l7-7 7 7',
  eye:'M2 12q10-16 20 0-10 16-20 0ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z'
 })
+$$('[data-i]').forEach(el=>el.outerHTML=I(el.dataset.i))
 
 // The public manifest owns the collection labels and membership. The hand-picked
 // story notes below are only used for IDs still present in the public indexes.
@@ -454,6 +472,7 @@ $('#paths').hidden=!stories.length
 $('#types').innerHTML=Object.entries(types).map(([key,label])=>`<button class="typebtn" data-type="${key}">${label}<small>${count(counts.types[key]||0)}</small></button>`).join('')
 const clean=()=>({collection:collectionKeys.slice(),q:'',type:'all',scope:'all',order:'Featured',story:'',page:1,...Object.fromEntries(filterKeys.map(([k])=>[k,'all']))})
 let S,visible=[],version=0,openVersion=0,dialog=$('#dialog'),current=null,openedBy=null,filterOpen=false
+let calendarNumbers=null
 const small=()=>matchMedia('(max-width:740px)').matches
 const params=()=>new URLSearchParams(location.search)
 function readURL(){
@@ -471,12 +490,17 @@ function readURL(){
  if(Array.from($('#order').options).some(o=>o.value===p.get('order')))s.order=p.get('order')
  s.q=(p.get('q')||'').slice(0,200)
  s.page=Math.max(1,parseInt(p.get('page'),10)||1)
+ if(manifest.calendar&&p.has('calendar')){
+  const value=p.get('calendar')
+  s.calendar=/^\d{4}-(?:0[1-9]|1[0-2])$/.test(value)?value:'auto'
+ }
  return s
 }
 function pageURL(id=''){
  const url=pageLink(S,S.page)
  for(const k of ['scope','start','end','order','story'])if(S[k]&&S[k]!==clean()[k])url.searchParams.set(k,S[k])
  if(id)url.searchParams.set('letter',id)
+ if(S.calendar)url.searchParams.set('calendar',S.calendar)
  return url
 }
 function visit(url,replace=false,state={}){
@@ -558,6 +582,7 @@ function hint(){
 }
 
 function openPanel(title,html,side=false){
+ calendar?.dismiss()
  if(!dialog.open)openedBy=document.activeElement
  dialog.className=side?'side':''
  $('#dlgTitle').textContent=title
@@ -613,7 +638,110 @@ function chips(){
  filterKeys.forEach(([k,n])=>{if(S[k]!=='all')selected.push([k,n+' · '+(optionLists[k].find(([v])=>v===S[k])?.[1]||S[k])])})
  return selected.map(([key,label])=>`<button class="tag" data-remove="${key}" aria-label="Remove ${esc(label)}">${esc(label)}${I('close')}</button>`).join('')+(selected.length?'<button class="link" data-act="reset">Clear all</button>':'')
 }
+// Keep calendar assets off the normal catalogue path. The reader starts the
+// optional month request alongside its record and never waits for it to render.
+let calendar,calendarPromise,calendarStyle,monthTimer
+function calendarCSS(){
+ if(!calendarStyle)calendarStyle=new Promise((resolve,reject)=>{
+  const link=document.createElement('link')
+  link.rel='stylesheet'
+  link.href='calendar.css?v=2'
+  link.onload=resolve
+  link.onerror=()=>{link.remove();calendarStyle=null;reject(new Error('Calendar styles unavailable'))}
+  document.head.append(link)
+ })
+ return calendarStyle
+}
+function getCalendar(){
+ if(!calendarPromise)calendarPromise=Promise.all([
+  import('./calendar.js?v=4'),CMUArchive.json(manifest.calendar.file),calendarCSS()
+ ]).then(([module,index])=>{
+  calendar=module.createCalendar(index,{
+   root:$('#calendar'),popup:$('#letterPop'),groups:collectionNames,esc,icon:I,analytics:window.CMBirdsAnalytics,
+   load:(ref,iso)=>previewLetter(ref,iso,index),onMonth:rememberMonth,onExpand:openCalendar,
+   onFilter:key=>openCalendar(S.calendar,key)
+  })
+  return calendar
+ }).catch(err=>{calendarPromise=null;throw err})
+ return calendarPromise
+}
+function hasMonth(r){
+ return manifest.calendar&&datedLetter(r)&&S.collection.includes(r.item.collection)
+}
+async function previewLetter({key,number},iso,index){
+ let r
+ for(const entry of lookup.values())if(entry.number===number){r=entry;break}
+ if(!r){
+  const [row]=await CMUArchive.rows([number],index)
+  r=entryFor(row)
+ }
+ const row=r.item
+ if(!datedLetter(r)||r.sort!==iso||row.collection!==key||!validID(r.id))throw new Error('Calendar row mismatch')
+ const heading=r.from&&r.to?`<span>${esc(r.from)}</span> <span><i>to</i> ${esc(r.to)}</span>`:esc(r.heading)
+ const words=r.fallback?readingNote(r):excerpt(r.summary,164)
+ const html=`<a class="letterLink" data-reader="${r.id}" href="${esc(pageURL(r.id).href)}">
+  <span class="keyLine"><span class="dot ${esc(key)}"></span>${esc(r.collection)}</span>
+  <span class="letterName">${heading}</span>
+  <span class="letterWords">${esc(words)}</span>
+  <span class="openWords">Read letter ${I('forward')}</span></a>`
+ // Retain the row only on activation. The reader can start fetching the letter
+ // alongside its navigation data without looking up the same row by ID first.
+ return {html,onOpen:()=>remember(number,row)}
+}
+function rememberMonth(month){
+ if(readerOn||!S.calendar||month===S.calendar)return
+ S.calendar=month
+ clearTimeout(monthTimer)
+ monthTimer=setTimeout(()=>{
+  if(!readerOn&&S.calendar===month)visit(pageURL(),true,history.state)
+ },180)
+}
+function openCalendar(month,key){
+ visit(readerOn||!S.calendar?location.href:pageURL(),true,{...history.state,y:readerOn?G.scrollTop:scrollY})
+ if(key!==undefined){
+  S.collection=key?[key]:collectionKeys.slice()
+  S.page=1
+ }
+ S.calendar=month
+ visit(pageURL())
+ return refresh(false,{y:0,focusCalendar:true})
+}
+function calendarEntry(){
+ const entry=$('#calendarEntry')
+ const years=S.collection.flatMap(k=>manifest.calendar?.years[k]||[])
+ entry.hidden=!years.length
+ if(entry.hidden)return
+ const lo=Math.min(...years),hi=Math.max(...years)
+ entry.querySelector('small').textContent=lo===hi?lo:lo+'–'+hi
+ const keys=S.collection.filter(k=>manifest.calendar.years[k])
+ // Decorative calendar glyph. Date cells are only built on opening the calendar.
+ entry.querySelector('.calSample').innerHTML=Array.from({length:28},(_,i)=>{
+  const k=[2,5,8,9,12,15,17,19,20,22,25,26].includes(i)?keys[i%keys.length]:''
+  return `<b class="${esc(k)}"></b>`
+ }).join('')
+}
+async function showCalendar(seq,route){
+ const root=$('#calendar')
+ document.title='Letter calendar · Correspondence'
+ root.innerHTML='<p class="wrap calendarMessage" role="status">Loading the letter calendar…</p>'
+ try{
+  const [view,numbers]=await Promise.all([getCalendar(),simpleGroup(S)===null?search(S,seq):null])
+  if(seq!==version)return
+  calendarNumbers=numbers?new Set(numbers):null
+  view.open(S.collection,S.calendar==='auto'?'':S.calendar,calendarNumbers)
+  // A shared letter URL can restore a calendar behind the reader.
+  if(!route?.letter)view.screen('calendar')
+  if(route?.focusCalendar)root.querySelector('h1').focus({preventScroll:true})
+ }catch{
+  if(seq!==version)return
+  calendarNumbers=new Set()
+  root.innerHTML='<p class="wrap calendarMessage" role="alert">The calendar could not be loaded. <button class="link" data-act="retry">Try again</button></p>'
+ }
+ if(route?.letter)await startReader(route.letter,false,route.y)
+ else window.scrollTo(0,route?.y||0)
+}
 function populate(){
+ calendarEntry()
  $('#term').value=S.q;$('#scope').value=S.scope;hint()
  $('#docType').value=S.type;$('#order').value=S.order
  for(const [k] of filterKeys)$('#'+k).value=S[k]
@@ -645,9 +773,10 @@ function focusResults(){
  $('#sectionTitle').focus({preventScroll:true})
 }
 function showList(y=0){
+ calendar?.dismiss()
  readerOn=false;G.hidden=true;G.innerHTML='';$('#explorer').hidden=false
  document.body.classList.remove('hasReader')
- document.title='Correspondence archives'
+ document.title=S.calendar?'Letter calendar · Correspondence':'Correspondence archives'
  window.scrollTo(0,y)
 }
 async function refresh(scroll=false,route=null){
@@ -657,10 +786,18 @@ async function refresh(scroll=false,route=null){
  if(readerOn)showList()
  if(!route)S.page=1
  populate()
+ clearTimeout(monthTimer)
+ calendarNumbers=null
+ calendar?.close()
+ document.body.classList.toggle('withCalendar',!!S.calendar)
+ $('#calendar').hidden=$('#closeCalendar').hidden=!S.calendar
+ if(!route)visit(pageURL())
+ if(S.calendar)return showCalendar(seq,route)
+ calendar?.screen('archive')
+ document.title='Correspondence archives'
  $('#amount').textContent='';$('#random').disabled=true
  $('#list').innerHTML='<p role="status" class="empty">Searching the archive…</p>'
  $('#status').textContent='';$('#pager').innerHTML=''
- if(!route)visit(pageURL())
  if(scroll)focusResults()
  try{
   const found=await results(S,seq)
@@ -722,11 +859,13 @@ document.addEventListener('click',e=>{
  const d=b.dataset
  if(d.reader){
   if(b.tagName==='A'&&(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey))return
-  e.preventDefault();return startReader(d.reader)
+  e.preventDefault();return startReader(d.reader,true,0,d.calendarSource,d.direction)
  }
  if(d.page)return goResults(d.page)
  if(d.item)return details(d.item)
  if(d.act)switch(d.act){
+ case 'calendar':return openCalendar('auto')
+ case 'archive':return openCalendar('')
  case 'close':return closePanel()
  case 'tips':return tips()
  case 'about':return about()
@@ -745,16 +884,25 @@ document.addEventListener('click',e=>{
  case 'cleartext':S.q='';S.scope='all';refresh();$('#term').focus();return
  case 'random':return randomLetter()
  }
- if(d.query){S={...clean(),q:d.query,scope:d.scope||'all'};return refresh(true)}
- if(d.match){S={...clean(),[d.match]:byId(current).entry[d.match]};return refresh(true)}
- if(d.group!==undefined){S.collection=d.group?[d.group]:collectionKeys.slice();S.story='';return refresh(small())}
+ if(d.query){S={...S,calendar:'',q:d.query,scope:d.scope||'all'};return refresh(true)}
+ if(d.match){S={...S,calendar:'',[d.match]:byId(current).entry[d.match]};return refresh(true)}
+ if(d.group!==undefined){S.collection=d.group?[d.group]:collectionKeys.slice();return refresh(small())}
  if(d.type!==undefined){S.type=S.type===d.type?'all':d.type;return refresh(true)}
- if(d.story){const active=d.story===S.story&&!dialog.open;S=clean();if(!active){S.story=d.story;S.order='Oldest first'}return refresh(true)}
+ if(d.story){
+  S.story=d.story===S.story&&!dialog.open?'':d.story
+  if(S.story&&S.order==='Featured')S.order='Oldest first'
+  S.calendar=''
+  return refresh(true)
+ }
  if(d.remove){S[d.remove]=clean()[d.remove];if(d.remove==='q')S.scope='all';return refresh(true)}
 })
 
 document.addEventListener('keydown',e=>{
  if(readerOn||dialog.open||e.ctrlKey||e.metaKey||e.altKey)return
+ if(S.calendar){
+  if(e.key==='Escape'&&!e.target.matches('select'))openCalendar('')
+  return
+ }
  if(e.key==='Escape'&&filterOpen){$('#filterButton').click();$('#filterButton').focus();return}
  if(e.key==='/'&&!e.target.matches('input,select,textarea')){e.preventDefault();$('#term').focus()}
 })
@@ -906,37 +1054,36 @@ let contextRows
 async function neighbors(r){
  const route=await CMUArchive.locate(r.id)
  if(!route||route[0]!==r.number)throw new Error('Invalid archive route')
- let [,prev,next,...near]=route
- let pool=visible
- if(!pool&&simpleGroup(S)!=='')pool=filtered(S,await getFilters(),choices,counts)
- if(pool){
-  const i=pool.indexOf(r.number)
-  if(i>=0){
-   prev=pool[(i+pool.length-1)%pool.length]
-   next=pool[(i+1)%pool.length]
-  }else{
-   prev=(r.number+manifest.records-1)%manifest.records
-   next=(r.number+1)%manifest.records
-  }
- }
+ const [,prev,next,...near]=route
+ let pool=S.calendar?calendar?.order(S.collection,calendarNumbers):visible
+ if(S.calendar&&!pool)pool=await search(S,version)
+ if(!S.calendar&&!pool&&simpleGroup(S)!=='')pool=filtered(S,await getFilters(),choices,counts)
+ const navigation=adjacentNumbers(pool,r.number,prev,next)
  const story=storyFor(r)
- const [before,after,...related]=await loadRows([prev,next,...(story?counts.stories[story[0]]:near)])
+ const rows=await loadRows([...navigation,...(story?counts.stories[story[0]]:near)])
+ const [before,after]=rows.slice(0,navigation.length)
+ const related=rows.slice(navigation.length)
  if([firstID,secondID].includes(r.id))await loadId(r.id===firstID?secondID:firstID)
  return {before,after,story:story?related:[],near:related}
 }
+function neighborButton(r,direction){
+ const forward=direction==='next',label=forward?'Next':'Previous',icon=I(forward?'next':'prev')
+ return `<button type="button" data-reader="${r?.id||''}" data-direction="${direction}" ${r?`title="${titleFor(r)}" aria-label="${label} record, ${titleFor(r)}"`:'disabled'}>${forward?label+' '+icon:icon+' '+label}</button>`
+}
+function recordNavigation(){
+ return neighborButton(contextRows.before,'previous')+neighborButton(contextRows.after,'next')
+}
 function topNav(){
- const {before:prev,after:next}=contextRows
  return `<div class="readerTop"><nav class="rwrap" aria-label="Correspondence">
-  <button data-v="return" class="back">${I('back')} <span class="backWords">Back to archive</span><span class="phoneBack">Archive</span></button>
-  <div class="docNav">
-  ${next!==record()?`<button data-reader="${prev.id}" title="${titleFor(prev)}" aria-label="Previous record, ${titleFor(prev)}">${I('prev')} <span>Previous<span class="prevText"> ${prev.letter?'letter':'record'}</span></span></button>
-  <button data-reader="${next.id}" title="${titleFor(next)}" aria-label="Next record, ${titleFor(next)}">Next ${next.letter?'letter':'record'} ${I('next')}</button>`:''}</div>
+  <button data-v="return" class="back">${I('back')} <span class="backWords">Back to ${S.calendar?'calendar':'archive'}</span><span class="phoneBack">${S.calendar?'Calendar':'Archive'}</span></button>
+  <div class="docNav">${recordNavigation()}</div>
  </nav></div>`
 }
 function hero(){
  const r=record(),st=storyFor(r),count=publication().count
  const summary=recordSummary(r,publication().letter)
  return `<div class="heroRead"><div class="rwrap">
+ ${hasMonth(r)?'<nav class="miniCalendar" aria-label="Browse nearby letters"></nav>':''}
  <div class="intro"><div class="metaLine"><span class="collection">${esc(r.collection)}</span><time datetime="${esc(r.date)}">${esc(fmt(r,true))}</time><span><span class="docType">${esc(r.type)} &nbsp;·&nbsp; </span>${count?(count===1?'1 page':count+' pages'):'Scans at source'}</span></div>
  <h1 class="headname" tabindex="-1">${nameLine()}</h1>
  ${summary?`<p class="synopsis">${esc(summary)}</p>`:''}</div>
@@ -1100,7 +1247,11 @@ function layout(){
  ${opened.letter.notes?.length?`<section class="infoNote"><h2>Separate notes</h2>${opened.letter.notes.map(n=>`<p>${esc(n)}</p>`).join('')}</section>`:''}
  ${d.links?.length||d.unresolved?.length?`<div class="refInfo">${relatedLinks(r,d)}</div>`:''}
  <div class="rEnd"><div class="letterRefs"><button data-v="info">${I('info')} ${infoLabel()}</button><button data-share="${r.id}">Copy link</button>${sourceUrl(r)?ext(sourceUrl(r),'Source record'):''}</div>
- <button class="back" data-v="return">${I('back')} Back to archive</button></div></div>
+ <nav class="readerFootNav" aria-label="Letter navigation">
+  ${manifest.calendar?`<button data-v="calendar">${I('date')} View on calendar</button>`:''}
+  <div class="docNav">${recordNavigation()}</div>
+  <button class="back" data-v="archive">${I('back')} Back to archive</button>
+ </nav></div></div>
  ${related()}${$('#explorer footer').outerHTML}`
 }
 
@@ -1111,8 +1262,9 @@ function notifyReader(msg){
  noticeTimer=setTimeout(()=>$('#readerMessage').textContent='',1600)
 }
 
-async function startReader(id,push=true,restore=0){
+async function startReader(id,push=true,restore=0,calendarSource,direction){
  const ticket=++openVersion
+ calendar?.dismiss(true)
  let r
  try{r=await loadId(id)}catch{
   if(ticket===openVersion)openPanel('Record unavailable','Could not load the record. Please retry.')
@@ -1123,17 +1275,18 @@ async function startReader(id,push=true,restore=0){
   openPanel('Record unavailable','<div class="prose"><p>This record is absent from the current archive. Return to the archive to find another document.</p></div>')
   return
  }
- if(!readerOn){
+ if(!readerOn&&push){
   archiveScroll=scrollY
   originButton=dialog.open?openedBy:document.activeElement
  }
- if(push)visit(location.href,true,{...history.state,y:readerOn?G.scrollTop:archiveScroll})
+ if(push)visit(!readerOn&&S.calendar?pageURL():location.href,true,{...history.state,y:readerOn?G.scrollTop:archiveScroll})
  closePanel()
+ const month=hasMonth(r)?getCalendar().catch(()=>null):null
  const indicator=setTimeout(()=>{if(ticket===openVersion)notifyReader('Opening record…')},200)
  let d,context
  try{[d,context]=await Promise.all([fetchRecord(r),neighbors(r)])}
  catch{
-  if(ticket===openVersion)openPanel('Record unavailable',`<div class="prose"><p>Could not load the record.</p><button class="btn" data-reader="${id}">Try again</button> ${sourceUrl(r)?ext(sourceUrl(r),'Source record'):''}</div>`)
+  if(ticket===openVersion)openPanel('Record unavailable',`<div class="prose"><p>Could not load the record.</p><button class="btn" data-reader="${id}" data-calendar-source="${esc(calendarSource||'')}" data-direction="${esc(direction||'')}">Try again</button> ${sourceUrl(r)?ext(sourceUrl(r),'Source record'):''}</div>`)
   return
  }finally{clearTimeout(indicator)}
  if(ticket!==openVersion)return
@@ -1147,6 +1300,12 @@ async function startReader(id,push=true,restore=0){
  G.hidden=false;G.dataset.pane='both'
  document.title=plainName(record())+' · '+fmt(record())+' · Correspondence'
  G.innerHTML=layout()
+ const mini=G.querySelector('.miniCalendar')
+ if(mini)month.then(view=>{
+  if(!mini.isConnected)return
+  if(view)view.mini(mini,r,S.collection,S.calendar?calendarNumbers:visible?new Set(visible):null)
+  else mini.innerHTML='<button data-act="calendar" class="link">Open letter calendar</button>'
+ })
  G.scrollTop=0
  bindPhotos(G)
  G.focus({preventScroll:true})
@@ -1155,9 +1314,12 @@ async function startReader(id,push=true,restore=0){
   V.query=query;$('#inside').value=query;showFind(true,false);refreshText(true)
  }
  if(restore)G.scrollTop=restore
+ calendar?.screen('reader',calendarSource)
  const analytics=window.CMBirdsAnalytics
  analytics?.page('/birds/correspondence/'+r.item.collection+'/')
  analytics?.event('correspondence-letter-view')
+ if(direction==='previous')analytics?.event('correspondence-letter-previous')
+ if(direction==='next')analytics?.event('correspondence-letter-next')
  if(opened.hasText&&'IntersectionObserver' in window){
   const page=G.querySelector('.paperText')
   const observer=new IntersectionObserver(entries=>{
@@ -1173,6 +1335,7 @@ function backToList(){
  ++openVersion;closePanel()
  visit(pageURL(),false,{y:archiveScroll})
  showList(archiveScroll)
+ if(S.calendar)calendar?.screen('calendar')
  if(originButton?.isConnected&&originButton.closest('#explorer'))originButton.focus({preventScroll:true})
  window.CMBirdsAnalytics?.page('/birds/correspondence/')
 }
@@ -1337,6 +1500,8 @@ async function doOp(op,b){
  if(op==='info')return details(V.key)
  if(op==='story')return storyPanel()
  if(op==='return')return backToList()
+ if(op==='archive')return S.calendar?openCalendar(''):backToList()
+ if(op==='calendar')return openCalendar(datedLetter(record())?record().sort.slice(0,7):S.calendar||'auto')
  if(op==='expand'){window.CMBirdsAnalytics?.event('correspondence-original-open');return larger(i)}
  if(op==='exitLarge')return big.close()
  if(op==='largePrev'||op==='largeNext')return larger(bigPage+(op==='largePrev'?-1:1))
@@ -1464,5 +1629,5 @@ await restore()
 }
 if (typeof module === 'object' && module.exports) {
   globalThis.CMUArchive = require('./archive-data.js');
-  module.exports = {entryFor, languageOptions, personLabel, nameOrder, rank, chronological};
+  module.exports = {entryFor, languageOptions, personLabel, nameOrder, rank, chronological, datedLetter, adjacentNumbers};
 } else start();

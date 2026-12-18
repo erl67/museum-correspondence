@@ -2,7 +2,7 @@
 
 // Use the reader's own date, name, document and editorial rules at publication time.
 const fs = require('node:fs');
-const {entryFor, languageOptions, personLabel, nameOrder, rank, chronological} =
+const {entryFor, languageOptions, personLabel, nameOrder, rank, chronological, datedLetter} =
   require('../website/correspondence/catalogue.js');
 const input = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const fields = fs.openSync(process.argv[3], 'w');
@@ -43,8 +43,16 @@ for (const r of rows) {
   counts.types[r.type] = (counts.types[r.type] || 0) + 1;
   if (r.telegram) counts.types.telegrams = (counts.types.telegrams || 0) + 1;
 }
+// Positions are local to this manifest. Previews and links use the original browse rows.
+const calendar = {groups, days:[]};
+const calendarYears = {};
 for (const i of orders['Oldest first']) {
   for (const story of rows[i].paths) (counts.stories[story] ??= []).push(i);
+  const r = rows[i];
+  if (!datedLetter(r)) continue;
+  calendar.days.push([Number(r.sort.replaceAll('-','')), numbers[i][0], i]);
+  const years = calendarYears[r.item.collection] ??= [Number(r.year),Number(r.year)];
+  years[1] = Number(r.year);
 }
 // Only the nearest two transcribed records in each collection appear in the reader.
 // Keep three candidates per date so the selected letter can be excluded.
@@ -72,4 +80,5 @@ for (const key of groups) {
   }
 }
 const random = rows.filter(r=>r.letter && r.item.has_text).map(r=>r.i);
-fs.writeFileSync(process.argv[4], JSON.stringify({choices,counts,near,random,filters:{groups,types,numbers,orders}}));
+fs.writeFileSync(process.argv[4], JSON.stringify({choices,counts,near,random,calendar,calendarYears,
+  filters:{groups,types,numbers,orders}}));

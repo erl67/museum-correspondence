@@ -6,7 +6,7 @@ import unittest
 
 from scripts.cmu_publication import browse_details, build, recorded_languages, verify_staged_export
 from scripts.cmu_collections import COLLECTIONS
-from scripts.cmu_data import ASSET, bucket, checked, load_records
+from scripts.cmu_data import ASSET, bucket, checked, inventory, load_records
 from scripts.cmu_reader import homepage_entry, reader_analytics, reader_index
 
 
@@ -66,18 +66,32 @@ class ArchivePublicationTests(unittest.TestCase):
         for key in COLLECTIONS:
             self.assertIn(f'href="../?collection={key}"', page)
         self.assertIn('src="../archive-data.js?', page)
-        self.assertIn('src="../analytics.js?', page)
+        self.assertIn('src="../analytics.js?v=4"', page)
         self.assertNotIn('../../assets/analytics.js', page)
         self.assertIn('src="./reader.js?archive=2&amp;v=12"', page)
         with self.assertRaisesRegex(ValueError, 'analytics script exactly once'):
             reader_index(template.replace('assets/analytics.js', 'assets/other.js'))
 
     def test_analytics_registers_every_collection_and_defers_direct_records(self):
-        module = reader_analytics('    "/birds/correspondence/": "Correspondence archives",\n      page(here);')
+        template = '''    "/birds/correspondence/": "Correspondence archives",
+    "correspondence-letter-view": "Open letter",
+      page(here);'''
+        module = reader_analytics(template)
         for key in COLLECTIONS:
             self.assertEqual(module.count(f'"/birds/correspondence/{key}/"'), 1)
         self.assertIn('initial === "/birds/correspondence/" && here.searchParams.has("letter")', module)
         self.assertIn('if (!pendingLetter && !directRecord) page(here);', module)
+        self.assertEqual(module.count('"correspondence-letter-view"'), 1)
+        for direction in ('previous', 'next'):
+            self.assertEqual(module.count(f'"correspondence-letter-{direction}":'), 1)
+        actions = ['view', 'month', 'preview', 'letter-open', 'mini-use', 'mini-month',
+                   'mini-preview', 'mini-letter-open', 'mini-expand', 'collection-all',
+                   *(f'collection-{key}' for key in COLLECTIONS)]
+        self.assertEqual(module.count('"correspondence-calendar-'), len(actions))
+        for action in actions:
+            self.assertEqual(module.count(f'"correspondence-calendar-{action}":'), 1)
+        with self.assertRaisesRegex(ValueError, 'correspondence-letter-view'):
+            reader_analytics(template.replace('correspondence-letter-view', 'different-event'))
 
     def test_language_aliases_and_multilingual_metadata(self):
         for value, normalized, expected in [
@@ -115,6 +129,41 @@ class ArchivePublicationTests(unittest.TestCase):
                 self.assertEqual(records[route[0]], row)
                 if row['collection'] in ('diplodocus', 'carnegie'):
                     self.assertEqual(documents[row['id']]['links'], [link])
+
+    def test_calendar_uses_real_days_and_release_positions_without_duplicating_letters(self):
+        def letter(n, date, key='diplodocus', genre='letters'):
+            source = dict(collection_key=key, url=f'https://example.test/{n}', title='A to B',
+                          genre=genre, date=date, series='', holding='', item_id=str(n))
+            return dict(letter_id=f'ltr_{n:032x}', archive_source=source, summary='Letter preview',
+                        scans=[{}], pages=[] if n % 2 else [dict(text='Page text')])
+
+        imprecise = [letter(i, date) for i, date in enumerate(
+            ('', '1900', 'March 1900', '1900-04', '29 February 1900', '1908-04-31', '1909 (approximate)'))]
+        imprecise.extend([letter(10, '6 March 1908', genre='telegram'),
+                          letter(11, '6 March 1908', genre='field report')])
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            old, files = build(root, dict(letters=imprecise), [], [])
+            self.assertNotIn('calendar', old)
+            earlier = load_records(root, old)
+            self.assertEqual(inventory(old, checked(root, old['directory']), earlier[0]), files)
+            new = [letter(15, '1908-03-06'), letter(14, '6 March 1908', 'douglass'),
+                   letter(13, '29 February 1908'), letter(12, '1 January 1910')]
+            manifest, files = build(root, dict(letters=new), [], [], existing=earlier)
+            table = checked(root, manifest['directory'])
+            rows, _ = load_records(root, manifest)
+            item = manifest['calendar']
+            self.assertEqual(item['years'], {'diplodocus': [1908, 1910], 'douglass': [1908, 1908]})
+            self.assertIn(item['file'], files)
+            self.assertEqual(inventory(manifest, table, rows), files)
+            calendar = checked(root, item['file'])
+            self.assertEqual(calendar['browse'], table['browse'])
+            self.assertEqual(calendar['size'], table['size'])
+            self.assertEqual([(date, calendar['groups'][group], rows[n]['node'])
+                              for date, group, n in calendar['days']],
+                             [(19080229, 'diplodocus', 13), (19080306, 'douglass', 14),
+                              (19080306, 'diplodocus', 15), (19100101, 'diplodocus', 12)])
+            self.assertEqual(set(calendar), {'days', 'groups', 'size', 'browse'})
 
     def test_record_updates_leave_other_records_and_browse_lists_addressable(self):
         def record(number, text):

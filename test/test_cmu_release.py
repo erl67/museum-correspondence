@@ -127,6 +127,9 @@ class ArchiveReleaseTests(unittest.TestCase):
         self.assertTrue(dry_run)
         self.assertCountEqual(paths, [*release.LAYOUT_FILES, self.manifest])
         self.assertLess(paths.index(asset), paths.index(entry))
+        for filename in ('calendar.js', 'calendar.css'):
+            self.assertTrue((release.SUBPAGE_SOURCE / filename).is_file())
+            self.assertLess(paths.index(f'{release.SUBPAGE}/{filename}'), paths.index(entry))
         self.assertEqual((release.SITE / entry).read_bytes(), b'current layout')
         self.assertEqual((release.SITE / asset).read_bytes(), b'current layout')
         self.assertEqual((release.SITE / self.manifest).read_bytes(), approved_manifest)

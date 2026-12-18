@@ -74,6 +74,14 @@ if __name__ == '__main__':
     filters = local_json(archive, directory['filters'])
     assert all(sorted(order) == list(range(len(rows))) for order in filters['orders'].values())
     assert len(filters['numbers']) == len(rows)
+    if 'calendar' in manifest:
+        name = manifest['calendar']['file']
+        calendar = checked(name, fetch(ARCHIVE + name).content)
+        assert calendar == local_json(archive, name)
+        assert calendar['groups'] == filters['groups']
+        assert calendar['size'] == directory['size'] and calendar['browse'] == directory['browse']
+        assert len({n for _, _, n in calendar['days']}) == len(calendar['days'])
+        assert all(rows[n]['collection'] == calendar['groups'][group] for _, group, n in calendar['days'])
     for key, filename in manifest['first'].items():
         first = [n for n in filters['orders']['Featured'] if not key or rows[n]['collection'] == key][:50]
         assert local_json(archive, filename) == [[n, rows[n]] for n in first]
@@ -184,6 +192,8 @@ if __name__ == '__main__':
     layout = json.loads(archive_baseline.read_bytes()).get('layout', {}) if args.archive_only else {}
     if not args.archive_only:
         archive_layout = ['index.html', 'archive-data.js', 'catalogue.js', 'catalogue.css', 'analytics.js']
+        if 'calendar.js?' in (archive / 'catalogue.js').read_text(encoding='utf-8'):
+            archive_layout.extend(['calendar.js', 'calendar.css'])
         if 'href="favicon.svg' in (archive / 'index.html').read_text(encoding='utf-8'):
             archive_layout.append('favicon.svg')
         for filename in (f'{LETTERS}/index.html', f'{LETTERS}/reader.js',

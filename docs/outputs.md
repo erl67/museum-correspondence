@@ -128,6 +128,13 @@ names and spellings into standard English labels in the filter and on individual
 Multilingual records match each recorded language, and **Any language** also includes records
 with no language recorded. Existing availability links still work.
 The year is the archive catalogue year.
+
+**Explore by date** follows the selected collections. Drag or swipe across
+months or jump to one from the list. Hover over or tap a colored date to
+preview a letter. Use the preview arrows to see other letters on the same
+day, then select the summary to read one. The smaller calendar in the
+reader works the same way. Select its month heading to see the full calendar.
+
 Select a record title to start reading. Each row shows a preview, its collection and document
 type, and a **Details** button. **Random letter** uses the current results to select a transcribed
 letter. The reader shows the full summary once above the scan and transcription pairs. Use
@@ -136,6 +143,8 @@ and the optional citation. **Copy link** copies the stable record URL. **Licensi
 appears in the footer. [Reader layout handoff](cmu/reader-layout.md)
 The Explorer reports record views to GoatCounter under fixed collection paths.
 Search terms, names, and individual record IDs stay out of those analytics hits.
+The [calendar event guide](cmu/reader-layout.md#calendar-events-in-goatcounter)
+explains how to compare previews, month changes and letter opens in the two calendars.
 
 Use the saved CMU release workflow after reviewing a new round of these transcriptions. It merges
 the current batch into its own archive release and transfers the checked files through the
@@ -151,9 +160,10 @@ To publish interface changes to the existing CMU reader while transcription is i
 
 This reads the current Explorer sources here and the website checkout’s folder reader
 templates and analytics. It stages the layout files in a temporary directory and uploads the scripts, styles and
-favicon before the entry pages. Use a data release when changing indexed editorial
-text, sort rules, specimen search or story membership. It uses the saved website publisher login and works independently of the
-transcription export and batch release plan.
+favicon before the entry pages. It uses the saved website publisher login and
+works independently of the transcription export and batch release plan.
+Use a data release to introduce the [calendar index](cmu/archive-data.md#letter-calendar)
+or change date rules, indexed editorial text, sort rules, specimen search or story membership.
 To publish the latest completed transcriptions, run the publisher after the batch saves its
 working export. The same command can pick up completed records while a batch is still running.
 
