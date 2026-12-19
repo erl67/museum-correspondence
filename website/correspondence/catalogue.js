@@ -3,7 +3,8 @@
 const pageSize = 50;
 let collectionNames = {};
 let collectionKeys = [];
-const selectKeys = ['sender', 'recipient', 'year', 'period', 'type', 'language'];
+const personFilters = [['sender', 'Sender', 'Any sender'], ['recipient', 'Recipient', 'Any recipient']];
+const selectKeys = ['year', 'period', 'type', 'language'];
 const months = 'january february march april may june july august september october november december'.split(' ');
 const nameOrder = new Intl.Collator('en', {sensitivity: 'base', ignorePunctuation: true});
 
@@ -58,6 +59,14 @@ function personKey(name) {
   return key === 'edouglass' ? 'earldouglass' : key;
 }
 
+function readNameFilter(params, field, labels) {
+  return [...new Set(params.getAll(field).map(personKey).filter(key => labels.has(key)))];
+}
+
+function nameSelectionLabel(names, labels, empty = '') {
+  return names.length > 1 ? names.length + ' selected' : labels.get(names[0]) || empty;
+}
+
 function personLabel(name) {
   const label = name.trim().replace(/^\(([^()]+)\)$/, '$1');
   const heading = label.split(/\s*[,()]/, 1)[0];
@@ -91,13 +100,13 @@ function filtered(s,index,choices,counts){
   matches=new Set(role==='sent'?sent:role==='received'?received:sent.concat(received))
  }
  const group=new Set(s.collection.map(k=>groups.indexOf(k)))
- const sender=choices.sender.findIndex(([key])=>key===s.sender)
- const recipient=choices.recipient.findIndex(([key])=>key===s.recipient)
+ const senders=new Set(s.sender), recipients=new Set(s.recipient)
  const language=choices.language.findIndex(([key])=>key===s.language)
  return orders[s.order].filter(n=>{
   const [collection,type,year,from,to,languages,flags]=numbers[n]
   if(story&&!story.has(n)||matches&&!matches.has(n)||!group.has(collection))return false
-  if(s.sender!=='all'&&sender!==from||s.recipient!=='all'&&recipient!==to)return false
+  if(senders.size&&!senders.has(choices.sender[from]?.[0])||
+     recipients.size&&!recipients.has(choices.recipient[to]?.[0]))return false
   if(s.language!=='all'&&!languages.includes(language))return false
   if(s.year!=='all'&&(year||'undated')!==s.year)return false
   if(s.type==='letter'){
@@ -126,6 +135,9 @@ function pageLink(filters, page) {
   if (!filters.collection.length) url.searchParams.set('collection', 'none');
   else if (filters.collection.length < collectionKeys.length) {
     for (const collection of filters.collection) url.searchParams.append('collection', collection);
+  }
+  for (const [key] of personFilters) {
+    for (const value of filters[key]) url.searchParams.append(key, value);
   }
   for (const key of [...selectKeys, 'view', 'q']) {
     const value = filters[key];
@@ -600,15 +612,84 @@ async function loadId(id){
 }
 const stories=paths.filter(st=>counts.stories[st[0]]?.length)
 const scopes={all:'All fields',people:'People',places:'Place references',text:'Letter text',summary:'Summaries',specimen:'Specimens'}
-const filterKeys=[['sender','Sender','Any sender'],['recipient','Recipient','Any recipient'],['year','Year','Any year'],['language','Language','Any language'],['view','Availability','All records'],['period','Period','All dates'],['start','From year','Earliest'],['end','To year','Latest']]
+const filterKeys=[['year','Year','Any year'],['language','Language','Any language'],['view','Availability','All records'],['period','Period','All dates'],['start','From year','Earliest'],['end','To year','Latest']]
 const choices=await CMUArchive.json(manifest.choices)
 const years=choices.years.map(y=>[y,y])
-const optionLists={sender:choices.sender,recipient:choices.recipient}
-Object.assign(optionLists,{year:[...years,['undated','Undated']],language:choices.language,start:years,end:years,
+const optionLists={year:[...years,['undated','Undated']],language:choices.language,start:years,end:years,
  view:[['text','With transcriptions'],['scans','Scans without text'],['source','Scans at source']],
- period:[['before','Before 1899'],['wyoming','1899–1900'],['after','1901 and later'],['undated','Undated']]})
-for(const key of filterKeys.map(([k])=>k))optionLists[key]=[['all',filterKeys.find(v=>v[0]===key)[2]],...optionLists[key]]
-$('#fields').innerHTML=filterKeys.map(([k,label])=>`<label>${label}<select id="${k}">${options(optionLists[k])}</select></label>`).join('')
+ period:[['before','Before 1899'],['wyoming','1899–1900'],['after','1901 and later'],['undated','Undated']]}
+for(const [key,,empty] of filterKeys)optionLists[key]=[['all',empty],...optionLists[key]]
+const personLabels=Object.fromEntries(personFilters.map(([key])=>[key,new Map(choices[key])]))
+$('#fields').innerHTML=personFilters.map(([key,label,empty])=>`<div class="nameField">
+ <span id="${key}Label">${label}</span>
+ <details class="namePicker" id="${key}">
+  <summary aria-labelledby="${key}Label ${key}Value"><span id="${key}Value">${empty}</span>${I('down')}</summary>
+  <div class="nameMenu">
+   <div class="nameTools"><input type="search" aria-label="Find ${key} names" placeholder="Find a name" autocomplete="off">
+    <button type="button" class="link" aria-label="Clear ${key} selections" disabled>Clear</button></div>
+   <div class="nameOptions" role="group" aria-labelledby="${key}Label"></div>
+   <p class="subtle noNames" role="status" hidden>No matching names</p>
+  </div>
+ </details></div>`).join('')+
+ filterKeys.map(([k,label])=>`<label>${label}<select id="${k}">${options(optionLists[k])}</select></label>`).join('')
+
+function bindNamePicker(picker, labels, empty){
+ const summary=picker.querySelector('summary'), value=summary.querySelector('span')
+ const find=picker.querySelector('input'), clear=picker.querySelector('button')
+ const list=picker.querySelector('.nameOptions'), noNames=picker.querySelector('.noNames')
+ const names=Array.from(labels,([key,label])=>[key,label,personKey(label)])
+ let selected=new Set()
+ function updateSummary(){
+  value.textContent=nameSelectionLabel([...selected],labels,empty)
+  clear.disabled=!selected.size
+ }
+ function showNames(){
+  const words=find.value.trim().split(/\s+/).map(personKey).filter(Boolean)
+  const matches=names.filter(([,,name])=>words.every(word=>name.includes(word)))
+  list.innerHTML=matches.map(([key,label])=>`<label><input type="checkbox" value="${esc(key)}" ${selected.has(key)?'checked':''}><span>${esc(label)}</span></label>`).join('')
+  list.scrollTop=0
+  noNames.hidden=Boolean(matches.length)
+ }
+ picker.ontoggle=()=>{if(picker.open)showNames()}
+ find.oninput=e=>{e.stopPropagation();showNames()}
+ list.oninput=e=>{
+  const box=e.target
+  if(box.checked)selected.add(box.value)
+  else selected.delete(box.value)
+  updateSummary()
+ }
+ clear.onclick=e=>{
+  selected.clear()
+  for(const box of list.querySelectorAll('input:checked'))box.checked=false
+  if(e.detail===0)find.focus({preventScroll:true})
+  updateSummary()
+  filterCount()
+ }
+ picker.addEventListener('focusout',e=>{
+  if(e.relatedTarget&&!picker.contains(e.relatedTarget))picker.open=false
+ })
+ picker.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&picker.open){
+   e.preventDefault();e.stopPropagation()
+   picker.open=false;summary.focus({preventScroll:true})
+  }else if(e.key==='Enter'&&e.target===find&&!e.isComposing){
+   e.preventDefault();list.querySelector('input')?.focus()
+  }
+ })
+ return {
+  read:()=>[...selected],
+  reset(names){
+   picker.open=false
+   find.value=''
+   selected=new Set(names)
+   updateSummary()
+  }
+ }
+}
+const namePickers=Object.fromEntries(personFilters.map(([key,,empty])=>[key,bindNamePicker($('#'+key),personLabels[key],empty)]))
+document.addEventListener('pointerdown',e=>{
+ for(const picker of $$('.namePicker[open]'))if(!picker.contains(e.target))picker.open=false
+})
 $('#docType').innerHTML=options([['all','All document types'],...Object.entries(types)])
 $('#tabs').innerHTML=[['','All collections'],...Object.entries(collectionNames)].map(([key,label])=>
  `<button data-group="${esc(key)}">${esc(label)}${key==='diplodocus'?'<span class="wide">(Dippy)</span>':''}<small>${count(key?counts.collections[key]:manifest.records)}</small></button>`).join('')
@@ -619,7 +700,7 @@ $('#types').innerHTML=Object.entries(types).map(([key,label])=>{
  const n=key==='letter'?(counts.types.letters||0)-(counts.types.telegrams||0):counts.types[key]||0
  return `<button class="typebtn" data-type="${key}">${label}<small>${count(n)}</small></button>`
 }).join('')
-const clean=()=>({collection:collectionKeys.slice(),correspondent:null,q:'',type:'all',scope:'all',order:'Featured',story:'',page:1,...Object.fromEntries(filterKeys.map(([k])=>[k,'all']))})
+const clean=()=>({collection:collectionKeys.slice(),correspondent:null,sender:[],recipient:[],q:'',type:'all',scope:'all',order:'Featured',story:'',page:1,...Object.fromEntries(filterKeys.map(([k])=>[k,'all']))})
 let S,visible=[],version=0,openVersion=0,dialog=$('#dialog'),current=null,openedBy=null,filterOpen=false
 let calendarNumbers=null
 const small=()=>matchMedia('(max-width:740px)').matches
@@ -627,9 +708,9 @@ const params=()=>new URLSearchParams(location.search)
 function readURL(){
  const p=params(),s=clean(),keys=p.getAll('collection').flatMap(v=>v.split(','))
  if(keys.includes('none')||keys.some(k=>collectionKeys.includes(k)))s.collection=collectionKeys.filter(k=>keys.includes(k))
+ for(const [k] of personFilters)s[k]=readNameFilter(p,k,personLabels[k])
  for(const [k] of filterKeys){
   let v=p.get(k)
-  if(['sender','recipient'].includes(k))v=personKey(v)
   if(k==='language')v=plainSearch(v)
   if(optionLists[k].some(o=>o[0]===v))s[k]=v
  }
@@ -697,7 +778,7 @@ async function search(s,seq){
  return found.filter(n=>keep.has(n))
 }
 function simpleGroup(s){
- if(s.q||s.correspondent||s.type!=='all'||s.order!=='Featured'||s.story||filterKeys.some(([key])=>s[key]!=='all'))return null
+ if(s.q||s.correspondent||s.sender.length||s.recipient.length||s.type!=='all'||s.order!=='Featured'||s.story||filterKeys.some(([key])=>s[key]!=='all'))return null
  if(s.collection.length===collectionKeys.length)return ''
  return s.collection.length===1?s.collection[0]:null
 }
@@ -786,6 +867,9 @@ function chips(){
  if(S.q)selected.push(['q',(S.scope==='all'?'':scopes[S.scope]+' · ')+S.q])
  if(S.collection.length!==collectionKeys.length)selected.push(['collection',S.collection.map(k=>collectionNames[k]).join(', ')||'No collections'])
  if(S.type!=='all')selected.push(['type',types[S.type]])
+ for(const [k,label] of personFilters){
+  if(S[k].length)selected.push([k,label+' · '+nameSelectionLabel(S[k],personLabels[k])])
+ }
  filterKeys.forEach(([k,n])=>{if(S[k]!=='all')selected.push([k,n+' · '+(optionLists[k].find(([v])=>v===S[k])?.[1]||S[k])])})
  return selected.map(([key,label])=>`<button class="tag" data-remove="${key}" aria-label="Remove ${esc(label)}">${esc(label)}${I('close')}</button>`).join('')+(selected.length?'<button class="link" data-act="reset">Clear all</button>':'')
 }
@@ -900,9 +984,9 @@ function populate(){
  people.href='people.html'+(S.collection.length===1?'?collection='+encodeURIComponent(S.collection[0]):'')
  $('#term').value=S.q;$('#scope').value=S.scope;hint()
  $('#docType').value=S.type;$('#order').value=S.order
- for(const [k] of filterKeys)$('#'+k).value=S[k]
- $$('#choices input').forEach(b=>b.checked=S.collection.includes(b.value))
- $('#filterCount').textContent=filterKeys.filter(([k])=>S[k]!=='all').length||''
+ syncFilters()
+ const applied=filterKeys.filter(([k])=>S[k]!=='all').length+personFilters.filter(([k])=>S[k].length).length
+ $('#filterCount').textContent=applied||''
  $$('[data-group]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.group?S.collection.length===1&&S.collection.includes(b.dataset.group):S.collection.length===collectionKeys.length))
  $$('.story').forEach(b=>b.setAttribute('aria-pressed',b.dataset.story===S.story))
  $$('.typebtn').forEach(b=>b.setAttribute('aria-pressed',b.dataset.type===S.type))
@@ -976,8 +1060,14 @@ function setFilters(on){
  filterOpen=on;$('#filters').hidden=!on;$('#filterButton').setAttribute('aria-expanded',on)
  if(on)filterCount()
 }
+function syncFilters(){
+ for(const [k] of personFilters)namePickers[k].reset(S[k])
+ for(const [k] of filterKeys)$('#'+k).value=S[k]
+ $$('#choices input').forEach(b=>b.checked=S.collection.includes(b.value))
+}
 function readForm(){
  const s={...S,scope:$('#scope').value,q:$('#term').value.trim(),collection:$$('#choices input:checked').map(b=>b.value)}
+ for(const [k] of personFilters)s[k]=namePickers[k].read()
  for(const [k] of filterKeys)s[k]=$('#'+k).value
  return s
 }
@@ -1029,17 +1119,14 @@ document.addEventListener('click',e=>{
  case 'credit':return credit()
  case 'retry':return refresh(true)
  case 'filter':
- if(filterOpen){
-  for(const [k] of filterKeys)$('#'+k).value=S[k]
-  $$('#choices input').forEach(x=>x.checked=S.collection.includes(x.value))
- }
+ if(filterOpen)syncFilters()
  setFilters(!filterOpen);return
  case 'reset':S=clean();refresh();$('#term').focus();return
  case 'cleartext':S.q='';S.scope='all';refresh();$('#term').focus();return
  case 'random':return randomLetter()
  }
  if(d.query){S={...S,calendar:'',q:d.query,scope:d.scope||'all'};return refresh(true)}
- if(d.match){S={...S,calendar:'',[d.match]:byId(current).entry[d.match]};return refresh(true)}
+ if(d.match){S={...S,calendar:'',[d.match]:[byId(current).entry[d.match]]};return refresh(true)}
  if(d.group!==undefined){S.collection=d.group?[d.group]:collectionKeys.slice();return refresh(small())}
  if(d.type!==undefined){S.type=S.type===d.type?'all':d.type;return refresh(true)}
  if(d.story){
@@ -1072,7 +1159,7 @@ function about(){
 function tips(){
  openPanel('Search tips',`<div class="prose"><h3>Search across collections</h3>
  <p>Combine words in any order. Use quotation marks for a phrase. A word can match the start of a longer word in the transcription index. Full-text searches cover published readings and annotations. Scans without text remain searchable by catalogue information.</p>
- <p>Use Filters to combine collections, sender, recipient, year range, language and availability. Place references include mentions in text and descriptions. Specimen searches use the catalogue connections identified in this archive.</p>
+ <p>Use Filters to combine collections, sender, recipient, year range, language and availability. Check several names under Sender or Recipient to match any of those spellings. Place references include mentions in text and descriptions. Specimen searches use the catalogue connections identified in this archive.</p>
  <div class="actions"><button class="link" data-query="Holland" data-scope="people">Holland</button><button class="link" data-query="Chicago" data-scope="text">Chicago</button><button class="link" data-query="CM 3018" data-scope="specimen">CM 3018</button></div></div>`)
 }
 const cache=new Map()

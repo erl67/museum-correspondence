@@ -49,6 +49,9 @@ CATALOGUE_DATE_CORRECTIONS = {
     # CMU item 86704 is catalogued as 7 October. Holland's dateline reads
     # “Den 5. October, 1907.”, as recorded in the saved transcription.
     'Diplodocus_box00002_fld00148_bdl0001_doc0001': ('5 October 1907', '1907-10-05'),
+    # CMU item 86269 has no catalogue date. Its first scan shows the
+    # Pittsburgh Gazette Times issue line, Sunday, November 23, 1913.
+    'Carnegie_cor_box00007_fld00022_bdl0050_doc0001': ('23 November 1913', '1913-11-23'),
 }
 
 # The August 1, 4 and 7, 1906 letters identify Loeb as Secretary to the President.

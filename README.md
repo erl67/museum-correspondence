@@ -109,6 +109,8 @@ Read the [CMU archive](https://ericlaslo.com/birds/correspondence/) or
 see the [website release workflow](docs/outputs.md#correspondence-explorer).
 Run `scripts/Publish-CmuBatch.ps1 -PublishAll` to publish the latest completed readings and
 current reader layout together.
+Under **Filters**, open **Sender** or **Recipient** and check the name variants
+to include. Clear either field there, then select **Apply filters**.
 The [Index of correspondents](docs/cmu/archive-data.md#index-of-correspondents)
 opens below the calendar. Search by name, choose a collection or sort by letters
 sent, received or both. Select a count to see the matching letters in that

@@ -18,7 +18,7 @@ const multilingual = catalogueEntry({
   genre: 'correspondence', node: 87226, scans: 3, has_text: true, languages: ['Spanish', 'English'],
 });
 const missing = catalogueEntry({collection: 'douglass', date: '1909', genre: 'Maps', node: 87142, scans: 1});
-const defaults = {collection: ['diplodocus', 'douglass'], sender: 'all', recipient: 'all', year: 'all',
+const defaults = {collection: ['diplodocus', 'douglass'], sender: [], recipient: [], year: 'all',
   period: 'all', type: 'all', language: 'all'};
 
 test('copied links keep the current site and only the archival ID', () => {
@@ -241,7 +241,7 @@ test('language choices are alphabetical and no language is required by default',
 });
 
 test('compact filters combine availability, language, people and year and survive pagination', () => {
-  const filters = {collection:['douglass'],sender:'earldouglass',recipient:'wjholland',
+  const filters = {collection:['douglass'],sender:['earldouglass'],recipient:['wjholland'],
     year:'1909',period:'all',type:'letters',language:'spanish',view:'text',q:'excavation',
     order:'Featured',start:'all',end:'all'};
   const index = {groups:['douglass'],types:['letters'],numbers:[[0,0,'1909',0,0,[0,1],3],[0,0,'1909',0,0,[],2]],
@@ -259,6 +259,34 @@ test('compact filters combine availability, language, people and year and surviv
   assert.equal(params.get('q'), 'excavation');
   assert.equal(params.get('page'), '2');
   assert.equal(pageLink(defaults, 1).searchParams.get('language'), null);
+});
+
+test('name filters match any checked value per role and preserve selections in links', () => {
+  const choices = {
+    sender: [['wjholland','Holland, W.J.'], ['williamjholland','Holland, William J.'], ['carrieholland','Holland, Carrie']],
+    recipient: [['earldouglass','Douglass, Earl'], ['andrewcarnegie','Carnegie, Andrew'], ['williamreed','Reed, William']],
+    language: [],
+  };
+  const numbers = [[0,0,'1909',0,0,[],3], [0,0,'1909',1,1,[],3], [0,0,'1909',0,2,[],3],
+    [0,0,'1909',2,0,[],3], [0,0,'1909',-1,-1,[],3]];
+  const index = {groups:defaults.collection,types:['letters'],numbers,orders:{Featured:[0,1,2,3,4]}};
+  const state = {...defaults,sender:['wjholland','williamjholland'],recipient:['earldouglass','andrewcarnegie'],order:'Featured'};
+  const check = extra => filtered({...state,...extra},index,choices,{});
+  assert.deepEqual(check(),[0,1]);
+  assert.deepEqual(check({recipient:[]}),[0,1,2]);
+  assert.deepEqual(check({sender:[]}),[0,1,3]);
+  assert.deepEqual(check({sender:[],recipient:[]}),[0,1,2,3,4]);
+
+  const params = pageLink(state,2).searchParams;
+  for (const role of ['sender','recipient']) {
+    assert.deepEqual(params.getAll(role),state[role]);
+    assert.deepEqual(Array.from(context.readNameFilter(params,role,new Map(choices[role]))),state[role]);
+  }
+  const legacy = new URLSearchParams({sender:'W. J. Holland'});
+  assert.deepEqual(Array.from(context.readNameFilter(legacy,'sender',new Map(choices.sender))),['wjholland']);
+  legacy.append('sender','wjholland');
+  legacy.append('sender','unknown');
+  assert.deepEqual(Array.from(context.readNameFilter(legacy,'sender',new Map(choices.sender))),['wjholland']);
 });
 
 test('Google Translate uses the original page text and line breaks with or without a saved translation', () => {

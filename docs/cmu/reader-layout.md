@@ -93,6 +93,8 @@ changes kept separate from transcription, rights, relationship and export work.
   and document type. Keep quoted phrases, pagination, the random transcribed
   letter button, URL state and return to the filtered results. Full-text
   search uses term indexes and checks candidate records for phrases.
+  The Sender and Recipient dropdowns let readers find and check multiple
+  catalogue name variants, or clear a field before applying filters.
 - Keep **Explore by date** above the stories. The calendar follows the chosen
   collections across years. It opens where the most collections overlap,
   favoring the busiest month, or restores the month from `?calendar=YYYY-MM`.
@@ -125,7 +127,7 @@ changes kept separate from transcription, rights, relationship and export work.
   link is omitted on mixed-language records.
 - Keep Smith and Shufeldt on the original reader via `./letters/?Smith` and
   `./letters/?Shufeldt`. Below those folders, a divider marks the dropdowns
-  that link to each imported collection's letters and telegrams in the Explorer.
+  that open each imported collection in the Explorer with all document types.
   New shares open the selected reader directly with `?letter=<id>`.
   Old individual bookmarks enter the folder reader. Only IDs present in the
   archive move on to Page Pairs. See the [Bird Projects handoff](../bird-projects-handoff.md)

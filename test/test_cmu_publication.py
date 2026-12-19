@@ -72,7 +72,7 @@ class ArchivePublicationTests(unittest.TestCase):
         self.assertEqual(page.count('href="../?collection='), len(titles))
         for key, title in titles.items():
             self.assertIn(f'<summary>{COLLECTIONS[key]["label"]} archive ', page)
-            self.assertIn(f'href="../?collection={key}&amp;type=letters">Browse {title}</a>', page)
+            self.assertIn(f'href="../?collection={key}">Browse {title}</a>', page)
         self.assertIn('src="../archive-data.js?', page)
         self.assertIn('src="../analytics.js?v=4"', page)
         self.assertIn('rel="apple-touch-icon" href="../touch-icon.png?v=2" sizes="180x180"', page)

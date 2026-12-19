@@ -23,6 +23,10 @@ first check the original reader's catalogue, then the archive lookup.
 
 For more pages, filters and other sort orders the reader loads a table of
 numbers and precomputed orders. The table omits the summaries and full letters.
+The Sender and Recipient dropdowns use the existing filter choices. A record
+can match any checked variant in each field and must satisfy both fields when
+both are used. Selected names travel in repeated `sender` or `recipient` URL
+parameters. Older links with a single value still open the same filter.
 A browse file holds up to 64 rows. A record file groups up to 32 documents
 by ID prefix. Groups split further above 256 KiB unless only one document
 remains. Each document retains its full archival ID, original page order,

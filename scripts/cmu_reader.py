@@ -72,7 +72,7 @@ def reader_index(text, collection_keys=LEGACY_COLLECTIONS, in_progress=()):
         if 'correspondence' not in title.lower():
             title += ' correspondence'
         label = COLLECTIONS[key]['label'] + ' archive'
-        url = f'../?collection={key}&amp;type=letters'
+        url = f'../?collection={key}'
         status = ' <span class="muted">· Scans available, transcription in progress</span>' if key in in_progress else ''
         folders.append(f'''        <details class="folder">
           <summary>{label} <span class="folder-count" data-archive-letter-count="{key}"></span>{status}</summary>

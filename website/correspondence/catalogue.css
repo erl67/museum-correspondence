@@ -183,8 +183,26 @@ select:hover{border-color:#7e9289}
 .under .mini:hover{text-decoration:underline}
 #filters{padding-top:19px;margin-top:18px;border-top:1px solid #d9bfaa}
 #fields{display:grid;grid-template-columns:1.45fr 1.45fr 1fr 1fr .95fr;gap:12px}
-#fields label{min-width:0;display:grid;gap:6px;font-size:.87rem;font-weight:580;color:#5b3c2d}
+#fields>label,.nameField{min-width:0;display:grid;gap:6px;font-size:.87rem;font-weight:580;color:#5b3c2d}
 #fields select{font-weight:430;width:100%;border-color:#d3c0ab}
+.nameField{align-content:start}
+.namePicker{position:relative}
+.namePicker summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:42px;padding:8px 10px 8px 12px;border:1px solid #d3c0ab;border-radius:5px;background:var(--white);color:var(--text);cursor:pointer;font-size:.91rem;font-weight:430}
+.namePicker summary::-webkit-details-marker{display:none}
+.namePicker summary:hover,.namePicker[open] summary{border-color:#7e9289}
+.namePicker summary span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.namePicker summary svg{width:16px;color:var(--dim)}
+.namePicker[open] summary svg{rotate:180deg}
+.nameMenu{position:absolute;z-index:8;inset-inline:0;top:calc(100% + 4px);background:var(--white);border:1px solid #d3c0ab;border-radius:6px;box-shadow:0 5px 16px #47261422;color:var(--text);padding:8px}
+.nameTools{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.nameTools input[type=search]{width:100%;padding:5px 8px;border:1px solid #d3c0ab;border-radius:4px;font-size:1rem}
+.nameTools input[type=search]::-webkit-search-cancel-button{display:block}
+.nameTools button{padding:5px;min-height:36px}
+.nameOptions{max-height:min(16rem,40dvh);overflow:auto;overscroll-behavior:contain;padding:3px}
+.nameOptions label{display:flex;align-items:center;gap:8px;min-height:37px;padding:5px 4px;font-weight:450;overflow-wrap:anywhere;cursor:pointer}
+.nameOptions label:hover{background:#f5e8d6}
+.nameOptions input{accent-color:var(--green);flex:none;width:17px;height:17px;margin:0}
+.nameMenu .noNames{padding:6px 4px}
 #filters .row{margin-top:14px;gap:10px;flex-wrap:wrap}
 #filters .row .btn{padding:9px 16px;min-height:39px}
 #howmany{font-size:.92rem}
