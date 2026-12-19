@@ -14,7 +14,7 @@ from correspondence.cli import parser as correspondence_parser, run
 from correspondence.execution import InterruptedRequest, uncheckpointed_attempts
 from correspondence.review import current_records
 from correspondence.storage import Store, read_json
-from scripts.cmu_collections import COLLECTIONS, catalogue_dates, source_manifest
+from scripts.cmu_collections import COLLECTIONS, DUPLICATE_SOURCE_NODES, catalogue_dates, source_manifest
 
 
 BATCH = 'Diplodocus and Earl Douglass'
@@ -63,6 +63,8 @@ def pending_items(items, records, nodes=(), awaiting_outcome=(), *, batch=BATCH)
     queue = []
     for item in items:
         node = str(item['node'])
+        if node in DUPLICATE_SOURCE_NODES:
+            continue
         if nodes and node not in nodes:
             continue
         identifier = item.get('catalogue_id')

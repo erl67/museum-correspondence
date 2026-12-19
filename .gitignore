@@ -224,6 +224,7 @@ reports/
 *.tiff
 *.pdf
 !test/inputs/*.jpg
+!/website/correspondence/touch-icon.png
 
 # Ruff stuff:
 .ruff_cache/

@@ -16,10 +16,9 @@ function isEnglish(label) {
 }
 
 function googleTranslatePage(page, languages) {
-  const language = plainSearch(languages[0]).trim();
   const unspecified = /^(?:und|undetermined|unknown|uncertain|unidentified|unspecified|none|mixed|multilingual|mul|zxx)?$/;
-  if (languages.length !== 1 || isEnglish(language) || unspecified.test(language) ||
-      page.status !== 'text' || !page.text.trim()) {
+  if (page.status !== 'text' || !page.text.trim() ||
+      !languages.some(language => !isEnglish(language) && !unspecified.test(plainSearch(language).trim()))) {
     return null;
   }
   const url = new URL('https://translate.google.com/');
@@ -74,20 +73,36 @@ function personLabel(name) {
   return `${parts.slice(surname).join(' ')}, ${givenNames}${label.slice(subject.length)}`;
 }
 
+const correspondentRoles={sent:'Sent by',received:'Received by',total:'Sent or received by'}
+
+function readCorrespondent(params){
+ const name=params.get('correspondent'), role=params.get('role')
+ return name && Object.hasOwn(correspondentRoles,role) ? {name,role} : null
+}
+
 function filtered(s,index,choices,counts){
  const {orders,numbers,groups,types}=index
  const story=s.story?new Set(counts.stories[s.story]):null
+ let matches
+ if(s.correspondent){
+  const {name,role}=s.correspondent
+  if(!index.correspondents||!Object.hasOwn(index.correspondents,name))return []
+  const [sent,received]=index.correspondents[name]
+  matches=new Set(role==='sent'?sent:role==='received'?received:sent.concat(received))
+ }
  const group=new Set(s.collection.map(k=>groups.indexOf(k)))
  const sender=choices.sender.findIndex(([key])=>key===s.sender)
  const recipient=choices.recipient.findIndex(([key])=>key===s.recipient)
  const language=choices.language.findIndex(([key])=>key===s.language)
  return orders[s.order].filter(n=>{
   const [collection,type,year,from,to,languages,flags]=numbers[n]
-  if(story&&!story.has(n)||!group.has(collection))return false
+  if(story&&!story.has(n)||matches&&!matches.has(n)||!group.has(collection))return false
   if(s.sender!=='all'&&sender!==from||s.recipient!=='all'&&recipient!==to)return false
   if(s.language!=='all'&&!languages.includes(language))return false
   if(s.year!=='all'&&(year||'undated')!==s.year)return false
-  if(s.type==='telegrams'?!(flags&4):s.type!=='all'&&types[type]!==s.type)return false
+  if(s.type==='letter'){
+   if(types[type]!=='letters'||flags&4)return false
+  }else if(s.type==='telegrams'?!(flags&4):s.type!=='all'&&types[type]!==s.type)return false
   if(s.view==='source'&&(flags&2)||s.view==='text'&&(flags&3)!==3||s.view==='scans'&&(flags&3)!==2)return false
   if(s.start!=='all'&&year<s.start||s.end!=='all'&&(!year||year>s.end))return false
   if(s.period==='undated'&&year||s.period==='before'&&(!year||year>='1899')||
@@ -104,6 +119,10 @@ function recordLink(id, directory = './') {
 
 function pageLink(filters, page) {
   const url = new URL('./', location.href);
+  if (filters.correspondent) {
+    url.searchParams.set('correspondent', filters.correspondent.name);
+    url.searchParams.set('role', filters.correspondent.role);
+  }
   if (!filters.collection.length) url.searchParams.set('collection', 'none');
   else if (filters.collection.length < collectionKeys.length) {
     for (const collection of filters.collection) url.searchParams.append('collection', collection);
@@ -362,6 +381,133 @@ async function start(){
   console.error(error)
  }
 }
+// Read the same immutable profile list as the index, only on interest in a name.
+function bindBiographies(root, tip, load) {
+  let anchor, timer, loading, pinned, pending, profiles, focusOnLoad;
+  function close() {
+    clearTimeout(timer);
+    clearTimeout(loading);
+    pending = null;
+    focusOnLoad = false;
+    if (!anchor) return;
+    anchor.setAttribute('aria-expanded','false');
+    anchor.removeAttribute('aria-describedby');
+    anchor = null;
+    pinned = false;
+    tip.hidden = true;
+    tip.replaceChildren();
+  }
+  function place() {
+    const box = anchor.getBoundingClientRect();
+    const gap = 8, edge = 12;
+    const below = innerHeight - box.bottom - gap - edge;
+    const above = box.top - gap - edge;
+    tip.style.maxHeight = Math.max(110, above, below)+'px';
+    tip.hidden = false;
+    const {width,height} = tip.getBoundingClientRect();
+    const center = box.left + (box.width-width)/2;
+    const top = height<=below || below>=above ? box.bottom+gap : box.top-gap-height;
+    tip.style.left = Math.max(edge, Math.min(center, document.documentElement.clientWidth-width-edge))+'px';
+    tip.style.top = Math.max(edge, Math.min(top, innerHeight-height-edge))+'px';
+  }
+  async function show(button) {
+    clearTimeout(timer);
+    pending = null;
+    if (button===anchor) return;
+    close();
+    anchor = button;
+    button.setAttribute('aria-expanded','true');
+    button.setAttribute('aria-describedby',tip.id);
+    const content = document.createElement('div');
+    tip.replaceChildren(content);
+    loading = setTimeout(()=>{content.textContent='Loading biography…';place()},250);
+    try {
+      const index = await (profiles ??= load().catch(error=>{profiles=null;throw error}));
+      if (!tip.contains(content)) return;
+      content.replaceChildren();
+      for (const position of button.dataset.bio.split(',')) {
+        const person = index[Number(position)];
+        const heading = document.createElement('a');
+        heading.className = 'profileName';
+        heading.href = 'people.html?'+new URLSearchParams({q:person.name,exact:'1'});
+        heading.textContent = person.name+(person.dates?' ('+person.dates+')':'');
+        const body = document.createElement('p');
+        body.textContent = person.bio;
+        content.append(heading);
+        if (person.identificationOnly) {
+          const label = document.createElement('small');
+          label.textContent = 'Identification note';
+          content.append(label);
+        }
+        content.append(body);
+        const article = CMUArchive.wikipedia(person);
+        if (article) {
+          const link = document.createElement('a');
+          link.className = 'wikiLink';
+          link.href = article.url;
+          link.hreflang = article.lang;
+          link.textContent = article.label;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          content.append(link);
+        }
+      }
+    } catch {
+      if (!tip.contains(content)) return;
+      content.textContent='Biography unavailable. Try again in a moment.';
+    }
+    clearTimeout(loading);
+    tip.scrollTop = 0;
+    place();
+    if (focusOnLoad && document.activeElement===button) tip.querySelector('a')?.focus({preventScroll:true});
+  }
+  function leave() {
+    clearTimeout(timer);
+    pending = null;
+    if (!pinned) timer = setTimeout(close,180);
+  }
+  root.addEventListener('pointerover', e=>{
+    const button = e.target.closest('[data-bio]');
+    if (!button || e.pointerType==='touch') return;
+    clearTimeout(timer);
+    if (anchor===button) return;
+    pending = button;
+    timer = setTimeout(()=>show(button),160);
+  });
+  root.addEventListener('pointerout', e=>{
+    if (e.pointerType!=='touch' && e.target.closest('[data-bio]')) leave();
+  });
+  tip.addEventListener('pointerenter', ()=>clearTimeout(timer));
+  tip.addEventListener('pointerleave', leave);
+  root.addEventListener('focusin', e=>{
+    const button = e.target.closest('[data-bio]');
+    if (button && button.matches(':focus-visible')) show(button);
+    else if (!button) close();
+  });
+  root.addEventListener('click', e=>{
+    const button = e.target.closest('[data-bio]');
+    if (!button) return;
+    if (button===anchor && pinned) return close();
+    show(button);
+    pinned = true;
+    if (e.detail===0) {
+      focusOnLoad = true;
+      tip.querySelector('a')?.focus({preventScroll:true});
+    }
+  });
+  document.addEventListener('pointerdown', e=>{
+    if (anchor && !anchor.contains(e.target) && !tip.contains(e.target)) close();
+  });
+  root.addEventListener('scroll',close,{passive:true});
+  window.addEventListener('resize',close);
+  return (restoreFocus=false)=>{
+    const active = Boolean(anchor || pending);
+    if (restoreFocus && anchor && tip.contains(document.activeElement)) anchor.focus({preventScroll:true});
+    close();
+    return active;
+  };
+}
+
 async function explorer(manifest){
 
 const $=s=>document.querySelector(s),$$=s=>Array.from(document.querySelectorAll(s))
@@ -422,7 +568,7 @@ function spec1(r){
  const data=specimenRef[r.id]
  return data?`<div class="specRow">${I('specimen')} ${data.label} &nbsp;·&nbsp; ${specimenLink(r.id)}</div>`:''
 }
-const types={letters:'Letters and telegrams',telegrams:'Telegrams',reports:'Reports, field notes and lists',business:'Claims and financial records',visual:'Maps, drawings and photographs',print:'Clippings and publications',other:'Other records'}
+const types={letters:'Letters and telegrams',letter:'Letters only',telegrams:'Telegrams',reports:'Reports, field notes and lists',business:'Claims and financial records',visual:'Maps, drawings and photographs',print:'Clippings and publications',other:'Other records'}
 const count=n=>n.toLocaleString('en-US')
 const fmt=(r,long=false)=>r.item.date?(long?r.item.date:r.item.date.replace(/[A-Za-z]{4,}/,s=>s.slice(0,3))):'Undated'
 function excerpt(s,length=355){
@@ -469,8 +615,11 @@ $('#tabs').innerHTML=[['','All collections'],...Object.entries(collectionNames)]
 $('#choices').innerHTML=Object.entries(collectionNames).map(([key,label])=>`<label><input name="collection" type="checkbox" value="${esc(key)}">${esc(label)}</label>`).join('')
 $('#stories').innerHTML=stories.map(([key,range,name,description])=>`<button class="story" data-story="${key}"><time>${range}</time><strong>${name}</strong><span class="teaser">${description}</span></button>`).join('')
 $('#paths').hidden=!stories.length
-$('#types').innerHTML=Object.entries(types).map(([key,label])=>`<button class="typebtn" data-type="${key}">${label}<small>${count(counts.types[key]||0)}</small></button>`).join('')
-const clean=()=>({collection:collectionKeys.slice(),q:'',type:'all',scope:'all',order:'Featured',story:'',page:1,...Object.fromEntries(filterKeys.map(([k])=>[k,'all']))})
+$('#types').innerHTML=Object.entries(types).map(([key,label])=>{
+ const n=key==='letter'?(counts.types.letters||0)-(counts.types.telegrams||0):counts.types[key]||0
+ return `<button class="typebtn" data-type="${key}">${label}<small>${count(n)}</small></button>`
+}).join('')
+const clean=()=>({collection:collectionKeys.slice(),correspondent:null,q:'',type:'all',scope:'all',order:'Featured',story:'',page:1,...Object.fromEntries(filterKeys.map(([k])=>[k,'all']))})
 let S,visible=[],version=0,openVersion=0,dialog=$('#dialog'),current=null,openedBy=null,filterOpen=false
 let calendarNumbers=null
 const small=()=>matchMedia('(max-width:740px)').matches
@@ -485,6 +634,7 @@ function readURL(){
   if(optionLists[k].some(o=>o[0]===v))s[k]=v
  }
  if(Object.hasOwn(types,p.get('type')))s.type=p.get('type')
+ s.correspondent=readCorrespondent(p)
  if(Object.hasOwn(scopes,p.get('scope')))s.scope=p.get('scope')
  if(stories.some(st=>st[0]===p.get('story')))s.story=p.get('story')
  if(Array.from($('#order').options).some(o=>o.value===p.get('order')))s.order=p.get('order')
@@ -547,7 +697,7 @@ async function search(s,seq){
  return found.filter(n=>keep.has(n))
 }
 function simpleGroup(s){
- if(s.q||s.type!=='all'||s.order!=='Featured'||s.story||filterKeys.some(([key])=>s[key]!=='all'))return null
+ if(s.q||s.correspondent||s.type!=='all'||s.order!=='Featured'||s.story||filterKeys.some(([key])=>s[key]!=='all'))return null
  if(s.collection.length===collectionKeys.length)return ''
  return s.collection.length===1?s.collection[0]:null
 }
@@ -632,6 +782,7 @@ function row(r){
 }
 function chips(){
  const selected=[]
+ if(S.correspondent)selected.push(['correspondent',correspondentRoles[S.correspondent.role]+' · '+S.correspondent.name])
  if(S.q)selected.push(['q',(S.scope==='all'?'':scopes[S.scope]+' · ')+S.q])
  if(S.collection.length!==collectionKeys.length)selected.push(['collection',S.collection.map(k=>collectionNames[k]).join(', ')||'No collections'])
  if(S.type!=='all')selected.push(['type',types[S.type]])
@@ -688,9 +839,11 @@ async function previewLetter({key,number},iso,index){
  // alongside its navigation data without looking up the same row by ID first.
  return {html,onOpen:()=>remember(number,row)}
 }
+const calendarTitle=month=>'Correspondence calendar'+(month==='auto'?'':' - '+month)
 function rememberMonth(month){
  if(readerOn||!S.calendar||month===S.calendar)return
  S.calendar=month
+ document.title=calendarTitle(month)
  clearTimeout(monthTimer)
  monthTimer=setTimeout(()=>{
   if(!readerOn&&S.calendar===month)visit(pageURL(),true,history.state)
@@ -722,7 +875,7 @@ function calendarEntry(){
 }
 async function showCalendar(seq,route){
  const root=$('#calendar')
- document.title='Letter calendar · Correspondence'
+ document.title=calendarTitle(S.calendar)
  root.innerHTML='<p class="wrap calendarMessage" role="status">Loading the letter calendar…</p>'
  try{
   const [view,numbers]=await Promise.all([getCalendar(),simpleGroup(S)===null?search(S,seq):null])
@@ -742,6 +895,9 @@ async function showCalendar(seq,route){
 }
 function populate(){
  calendarEntry()
+ const people=$('#peopleEntry')
+ people.hidden=!manifest.people
+ people.href='people.html'+(S.collection.length===1?'?collection='+encodeURIComponent(S.collection[0]):'')
  $('#term').value=S.q;$('#scope').value=S.scope;hint()
  $('#docType').value=S.type;$('#order').value=S.order
  for(const [k] of filterKeys)$('#'+k).value=S[k]
@@ -773,10 +929,11 @@ function focusResults(){
  $('#sectionTitle').focus({preventScroll:true})
 }
 function showList(y=0){
+ closeBio()
  calendar?.dismiss()
  readerOn=false;G.hidden=true;G.innerHTML='';$('#explorer').hidden=false
  document.body.classList.remove('hasReader')
- document.title=S.calendar?'Letter calendar · Correspondence':'Correspondence archives'
+ document.title=S.calendar?calendarTitle(S.calendar):'Correspondence archives'
  window.scrollTo(0,y)
 }
 async function refresh(scroll=false,route=null){
@@ -871,9 +1028,6 @@ document.addEventListener('click',e=>{
  case 'about':return about()
  case 'credit':return credit()
  case 'retry':return refresh(true)
- case 'fold':{
- const h=$('#stories').hidden=!$('#stories').hidden
- b.innerText=h?'Show':'Hide';b.setAttribute('aria-expanded',String(!h));return}
  case 'filter':
  if(filterOpen){
   for(const [k] of filterKeys)$('#'+k).value=S[k]
@@ -907,7 +1061,6 @@ document.addEventListener('keydown',e=>{
  if(e.key==='/'&&!e.target.matches('input,select,textarea')){e.preventDefault();$('#term').focus()}
 })
 window.addEventListener('resize',hint)
-matchMedia('(max-width:740px)').addEventListener('change',()=>{if(!small()&&$('#stories').hidden)$('#fold').click()})
 
 
 function about(){
@@ -1010,7 +1163,16 @@ async function details(id){
  }
 }
 
-const nameLine=()=>record().heading?esc(record().heading):`<span>${esc(record().from)}</span> <i>to</i> <span class="recipient">${esc(record().to)}</span>`
+function nameLine(){
+ const r=record()
+ if(r.heading)return esc(r.heading)
+ function role(label,side){
+  const positions=manifest.people && r.item.bios?.[side]
+  if(!positions?.length)return esc(label)
+  return `<button type="button" data-bio="${esc(positions.join(','))}" aria-controls="bioTip" aria-expanded="false">${esc(label)}</button>`
+ }
+ return `<span>${role(r.from,0)}</span> <i>to</i> <span class="recipient">${role(r.to,1)}</span>`
+}
 const iconBtn=(op,sym,label,classes='ico',more='',words='')=>`<button type="button" class="miniButton ${classes}" data-v="${op}" title="${esc(label)}" aria-label="${esc(label)}" ${more}>${sym?I(sym):''}${words}</button>`
 
 const phrasePattern=()=>new RegExp(V.query.replace(/[.*+?^$\x60{}()|[\]\\]/g,'\\$&'),'gi')
@@ -1080,14 +1242,13 @@ function topNav(){
  </nav></div>`
 }
 function hero(){
- const r=record(),st=storyFor(r),count=publication().count
+ const r=record(),count=publication().count
  const summary=recordSummary(r,publication().letter)
  return `<div class="heroRead"><div class="rwrap">
  ${hasMonth(r)?'<nav class="miniCalendar" aria-label="Browse nearby letters"></nav>':''}
  <div class="intro"><div class="metaLine"><span class="collection">${esc(r.collection)}</span><time datetime="${esc(r.date)}">${esc(fmt(r,true))}</time><span><span class="docType">${esc(r.type)} &nbsp;·&nbsp; </span>${count?(count===1?'1 page':count+' pages'):'Scans at source'}</span></div>
  <h1 class="headname" tabindex="-1">${nameLine()}</h1>
  ${summary?`<p class="synopsis">${esc(summary)}</p>`:''}</div>
- ${st?`<button class="storyLink" data-v="story"><span class="captionLabel">Explore by story</span><strong>${st[2]} ${I('forward')}</strong><span class="tease">${st[3]}</span></button>`:''}
  </div></div>`
 }
 const pageLabel=(i,n)=>innerWidth<=379?(i+1)+' / '+n:'Page '+(i+1)+' of '+n
@@ -1120,6 +1281,7 @@ function scanTools(i,large=false){
 }
 
 const G=$('#gallery')
+const closeBio=bindBiographies(G,$('#bioTip'),()=>CMUArchive.json(manifest.people))
 let readerOn=false,V={key:null,idx:0,pane:'both',size:18,verbatim:false,translated:false,zoom:{},query:'',match:0}
 let opened
 const record=()=>byId(V.key),publication=()=>opened,pages=()=>opened.pages
@@ -1219,12 +1381,12 @@ function related(){
  const r=record(),st=storyFor(r)
  const saved=(cache.get(r.id)?.links||[]).filter(l=>!l.needs_rematch&&!l.decision_needs_review&&['confirmed','accepted'].includes(l.status)).map(l=>byId(l.from_letter===r.id?l.to_letter:l.from_letter)).filter(Boolean)
  const near=(st?storySet(st):saved.length?saved:contextRows.near).filter(a=>a!==r)
- if(!near.length)return ''
+ if(!near.length&&!st)return ''
  const distance=a=>Math.abs(parseInt(a.sort.replaceAll('-',''),10)-parseInt(r.sort.replaceAll('-',''),10))
  near.sort((a,b)=>distance(a)-distance(b))
- return `<aside class="endStory"><div class="rwrap"><div class="captionLabel">${st?'More from this story':saved.length?'Connected records':'More from this collection'}</div>
- <h2>${st?st[2]:esc(r.collection)}</h2><div class="relatedGrid">
- ${near.slice(0,2).map(a=>`<button class="nextRead" data-reader="${a.id}"><time>${esc(fmt(a,true))}</time><span class="kind">${esc(a.type)}</span><strong>${esc(plainName(a))} ${I('forward')}</strong><span class="sub">${esc(excerpt(a.summary))}</span></button>`).join('')}</div>
+ const cards=near.slice(0,2).map(a=>`<button class="nextRead" data-reader="${a.id}"><time>${esc(fmt(a,true))}</time><span class="kind">${esc(a.type)}</span><strong>${esc(plainName(a))} ${I('forward')}</strong><span class="sub">${esc(excerpt(a.summary))}</span></button>`).join('')
+ return `<aside class="endStory"><div class="rwrap"><div class="captionLabel">${st?(cards?'More from this story':'Explore by story'):saved.length?'Connected records':'More from this collection'}</div>
+ <h2>${st?st[2]:esc(r.collection)}</h2>${cards?`<div class="relatedGrid">${cards}</div>`:''}
  ${st?`<button class="link" data-v="story">Explore the full story ${I('next')}</button>`:''}</div></aside>`
 }
 function scanColumn(p,i){
@@ -1263,6 +1425,7 @@ function notifyReader(msg){
 }
 
 async function startReader(id,push=true,restore=0,calendarSource,direction){
+ closeBio()
  const ticket=++openVersion
  calendar?.dismiss(true)
  let r
@@ -1299,6 +1462,7 @@ async function startReader(id,push=true,restore=0,calendarSource,direction){
  document.body.classList.add('hasReader');$('#explorer').hidden=true
  G.hidden=false;G.dataset.pane='both'
  document.title=plainName(record())+' · '+fmt(record())+' · Correspondence'
+ closeBio()
  G.innerHTML=layout()
  const mini=G.querySelector('.miniCalendar')
  if(mini)month.then(view=>{
@@ -1591,6 +1755,7 @@ document.addEventListener('keydown',e=>{
  }
  if(e.key==='Escape'){
   e.preventDefault()
+  if(closeBio(true))return
   if(V.query||$('.readerTools')?.classList.contains('finding')||e.target.id==='inside'){
    showFind(false)
    if(!small())G.focus({preventScroll:true})

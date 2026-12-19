@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://gc.zgo.at/count.js; connect-src 'self' https://cmbirds.goatcounter.com/count; img-src 'self' data: https://cmbirds.goatcounter.com/count; base-uri 'self'; object-src 'none'">
+  <title>Correspondence biographies</title>
+  <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="touch-icon.png?v=2">
+  <link rel="stylesheet" href="people.css?v=2">
+  <script src="analytics.js?v=4" defer></script>
+  <script src="archive-data.js?v=11" defer></script>
+  <script src="people.js?v=4" defer></script>
+</head>
+<body>
+<header><div class="wrap">
+  <a id="back" href="./"><span aria-hidden="true">←</span> Correspondence</a>
+  <span aria-hidden="true">A – Z</span>
+</div></header>
+<main class="wrap">
+  <h1>Index of correspondents</h1>
+  <p class="intro">Open a name for a biography or a brief identification note. Years in parentheses show birth and death dates where known.</p>
+  <noscript>Enable JavaScript to browse the index.</noscript>
+  <div id="controls" hidden>
+    <div id="collections" role="group" aria-label="Collection"></div>
+    <form role="search">
+      <label class="search">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15L22 22"/></svg>
+        <input type="search" placeholder="Find a name" aria-label="Find a name" autocomplete="off" maxlength="120">
+      </label>
+      <button id="clear" type="button" hidden>Clear</button>
+      <label class="sort">Sort by
+        <select>
+          <option value="name">Name (A–Z)</option>
+          <option value="sent">Most sent</option>
+          <option value="received">Most received</option>
+          <option value="total">Most letters</option>
+        </select>
+      </label>
+    </form>
+    <nav id="alphabet" aria-label="Jump to surname"></nav>
+  </div>
+  <div class="columns headings">
+    <span id="status" role="status">Loading names…</span>
+    <span>Sent</span><span>Received</span><span>Total</span>
+  </div>
+  <div id="entries"></div>
+  <footer>Counts include undated letters and separately catalogued copies. They exclude telegrams and other documents.
+    A joint letter counts once for each named person. Total adds sent and received.
+    <a href="#back">Back to top ↑</a>
+  </footer>
+</main>
+</body>
+</html>

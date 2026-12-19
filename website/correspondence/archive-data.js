@@ -8,7 +8,7 @@ const CMUArchive = (() => {
     .toString(16).padStart(2,'0');
 
   function json(path, stable = false) {
-    if (!stable && !/^data\/([a-f0-9]{2})\/(?:browse|route|pack|terms|match|filters|directory|choices|first|calendar)-\1[a-f0-9]{62}\.json$/.test(path)) {
+    if (!stable && !/^data\/([a-f0-9]{2})\/(?:browse|route|pack|terms|match|filters|directory|choices|first|calendar|people)-\1[a-f0-9]{62}\.json$/.test(path)) {
       throw new Error('Invalid archive asset');
     }
     if (!cached.has(path)) {
@@ -118,7 +118,17 @@ const CMUArchive = (() => {
     return {word, hits, candidates, exact:chars.length <= 3};
   }
 
-  return {manifest, directory, json, locate, rows, searchTerms, searchable, documentGroup, postings, read};
+  // Only editorially matched article URLs, never a search derived from a name.
+  function wikipedia(person) {
+    const url = person.wikipedia;
+    const match = /^https:\/\/([a-z]+)\.wikipedia\.org\/wiki\/[^\s?#]+$/.exec(url);
+    if (!match) return null;
+    const lang = match[1];
+    const label = lang==='en' ? 'Wikipedia' : 'Wikipedia ('+lang.toUpperCase()+')';
+    return {url, lang, label:label+' ↗'};
+  }
+
+  return {manifest, directory, json, locate, rows, searchTerms, searchable, documentGroup, postings, read, wikipedia};
 })();
 
 if (typeof module === 'object' && module.exports) module.exports = CMUArchive;

@@ -62,6 +62,73 @@ letters on that page share the request. Previews use the existing summary
 or availability note and link to the archival ID. The scan and full text
 load when a reader opens the letter.
 
+## Index of correspondents
+
+The sidebar link to `people.html` appears when a release includes the optional
+`people` asset. Introduce the page with a data and layout release together.
+The page reads only the manifest and one content-addressed JSON file.
+It builds a profile's text and links when opened. Search accepts initials,
+alternate spellings and either name order. Select a result or press Enter
+to isolate a match. Clearing the search keeps the collection and sort order.
+
+Page Pairs uses the optional `bios` field on a browse row. It holds two
+lists of positions in this release's `people` file, sender first. The
+builder resolves the names once and refreshes positions even on reused
+rows. The positions never identify people across releases. The letter
+view requests the file on the first hover, focus or tap and reuses it
+for later letters in that tab. Older rows and names without a profile
+stay plain text. The archive and calendar lists do not request profiles.
+
+[cmu_people.py](../../scripts/cmu_people.py) reads the public sender and
+recipient fields in the Explorer collections. An entry can have zero letters
+if the person only appears in another document type. The calendar's letter
+classification applies, including undated and partly dated letters here.
+Each catalogue record contributes at most once per person per role.
+Separate copies count separately. Joint signatures credit each named person.
+Only the primary exchange counts in titles that also describe enclosures.
+Total adds sent and received. No count uses mentions in transcribed text.
+
+Each count links to the archive with the exact index name in `correspondent`,
+a `role` of `sent`, `received` or `total`, the current collection selection,
+`type=letter` and `order=Oldest first`. The letter-only filter excludes
+telegrams. The existing `type=letters` still includes telegrams. Removing
+the type filter shows other document types for the same person.
+
+The builder writes sender and recipient row positions for each name in
+`filters.correspondents`, including joint headings and aliases. These
+positions are local to the release. The archive uses them without loading
+biographies. Rebuild data with the reader for the first release. Earlier
+manifests lack `correspondentFilters` and show plain counts.
+
+Maintain public names, aliases, life years, prose and references in
+[cmu_people.json](../../scripts/cmu_people.json). Use a surname-first key
+and include the catalogue spelling in `aliases`. Keep names with different
+identities separate. For example, the two La Plata records headed A. Herrera
+are distinguished by node from the Mexico City correspondence. Review new
+abbreviations, institutional headings and joint names against the underlying
+records before grouping them. An unrecognized personal name gets an archive
+note and a link. Bracketed and question-mark attributions stay in the
+counts and are flagged in the expanded entry.
+
+Write up to two short paragraphs in an encyclopedic style. Cover the person's
+career and accomplishments and describe any documented work with the
+Carnegie Museum. Distinguish museum work from service to the library,
+technical schools or other Carnegie institutions. Explain specialist terms
+in plain language and cite biographical references in `sources`.
+
+For a confirmed identity, use the optional `wikipedia` field for a direct
+HTTPS article URL. Check names, dates and occupation against the article.
+Prefer English when available. The reader marks other languages with
+their code. Omit the field for uncertain identifications, namesakes and
+articles about related people or organizations. When the evidence establishes
+only a name, a possible identity or a single transaction, set
+`identificationOnly` to true and put a concise identification note in `bio`.
+Both the index and letter heading label these notes. Avoid inferring a career
+from a letter's subject. Each collection links to a representative record, preferring
+letters with a clear attribution and a date. These editorial choices do
+not alter catalogue titles, transcriptions, reviews or handwriting context.
+Prepare fresh data after changing the profiles or matching rules.
+
 ## Release maintenance
 
 - [cmu_publication.py](../../scripts/cmu_publication.py) projects public

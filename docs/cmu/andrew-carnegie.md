@@ -34,6 +34,14 @@ individual pages provide the evidence for document boundaries. A shared title or
 suggests a connection for review. Keep rights statements and flag any source restriction for
 resolution before release.
 
+The release and transcription queue use the CMU entries for these letters. The POWER Library
+copies match every page in order. Both source records and scan sets remain in the intake.
+
+| Letter | CMU item | Excluded POWER Library copy | Matching pages |
+| --- | --- | --- | --- |
+| Carnegie to Frew, 16 July 1896 | 85491 | `3NF9BVUZaIOSohgSdOaYBR9OYDr` | 3 |
+| Clark to Carnegie, 29 November 1896 | 84918 | `3NF92TBJy4dsXasYYnsg4F8uSmt` | 4 |
+
 The telegram to S. H. Church dated 14 April 1911 has a POWER Library Date field of `1011-04-14`.
 The catalogue title and the telegram's receipt stamp give 1911. The item-specific correction in
 [the collection configuration](../../scripts/cmu_collections.py) supplies the reader date and

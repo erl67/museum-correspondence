@@ -63,10 +63,19 @@ class ArchivePublicationTests(unittest.TestCase):
 <script src="../../assets/analytics.js?v=37" defer></script>
 <script src="./reader.js?v=12" defer></script>'''
         page = reader_index(template, COLLECTIONS)
-        for key in COLLECTIONS:
-            self.assertIn(f'href="../?collection={key}"', page)
+        titles = {
+            'diplodocus': 'Carnegie Museum of Natural History Diplodocus Collection correspondence',
+            'douglass': 'Carnegie Museum of Natural History Earl Douglass correspondence',
+            'carnegie': 'Andrew Carnegie Correspondence Collection',
+        }
+        self.assertIn('<div id="results"></div>\n      <hr class="archive-shortcut-divider">\n      <nav', page)
+        self.assertEqual(page.count('href="../?collection='), len(titles))
+        for key, title in titles.items():
+            self.assertIn(f'<summary>{COLLECTIONS[key]["label"]} archive ', page)
+            self.assertIn(f'href="../?collection={key}&amp;type=letters">Browse {title}</a>', page)
         self.assertIn('src="../archive-data.js?', page)
         self.assertIn('src="../analytics.js?v=4"', page)
+        self.assertIn('rel="apple-touch-icon" href="../touch-icon.png?v=2" sizes="180x180"', page)
         self.assertNotIn('../../assets/analytics.js', page)
         self.assertIn('src="./reader.js?archive=2&amp;v=12"', page)
         with self.assertRaisesRegex(ValueError, 'analytics script exactly once'):

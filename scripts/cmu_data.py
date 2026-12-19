@@ -11,8 +11,9 @@ from tempfile import TemporaryDirectory
 import unicodedata
 
 from correspondence.storage import atomic_bytes
+from scripts.cmu_people import build_people
 
-ASSET = r'data/([a-f0-9]{2})/(?:pack|browse|route|filters|terms|match|directory|first|choices|calendar)-\1[a-f0-9]{62}\.json'
+ASSET = r'data/([a-f0-9]{2})/(?:pack|browse|route|filters|terms|match|directory|first|choices|calendar|people)-\1[a-f0-9]{62}\.json'
 PAGE = 64
 SCOPES = ('all', 'people', 'places', 'text', 'summary', 'specimen')
 
@@ -133,6 +134,7 @@ def publish_data(root, collections, rows, documents):
     def parts(kind, groups):
         return {key: asset(root, kind, dict(sorted(values.items()))) for key, values in sorted(groups.items())}
 
+    people = build_people(rows, data['filters'])
     order = data['filters']['orders']['Featured']
     routes = defaultdict(dict)
     for i, n in enumerate(order):
@@ -156,6 +158,9 @@ def publish_data(root, collections, rows, documents):
         # Reuse the existing browse files without a second trip for the search directory.
         calendar = dict(data['calendar'], size=PAGE, browse=directory['browse'])
         manifest['calendar'] = dict(file=asset(root, 'calendar', calendar), years=data['calendarYears'])
+    if people:
+        manifest['people'] = asset(root, 'people', people)
+        manifest['correspondentFilters'] = True
     files = inventory(manifest, directory, rows)
     atomic_bytes(root / 'manifest.json', json_bytes(manifest))
     return manifest, files
@@ -167,6 +172,8 @@ def inventory(manifest, directory, rows):
              *directory['terms'].values(), *(row['file'] for row in rows)}
     if 'calendar' in manifest:
         files.add(manifest['calendar']['file'])
+    if 'people' in manifest:
+        files.add(manifest['people'])
     return files
 
 

@@ -33,6 +33,18 @@ this package. The handoff itself authorizes no changes or publication.
    Match documents by evidence or narrow the copy and dates to the two
    linked records. Avoid assigning an ID from a date alone.
 
+## Biographies in Page Pairs
+
+Names in the heading change color on interaction. A brief hover, keyboard
+focus or tap displays the name, available life dates and
+text from the index. Select a name in the popup to open that person's entry
+in the index. Where an article has been matched, the Wikipedia link opens
+in a new tab. The reader makes no Wikipedia request to show a biography.
+Joint headings show the profiles together. Move the
+pointer onto the popup to keep reading. Click or tap a name to keep it
+open until a second activation, an outside tap, a scroll in the reader
+or navigation. Escape dismisses the popup before leaving the letter.
+
 ## Where to edit
 
 The maintained reader files are in
@@ -47,12 +59,21 @@ The [data guide](archive-data.md) covers first pages, ID lookup, filtering and c
 | [catalogue.css](../../website/correspondence/catalogue.css) | Shared reader styling and the redesign scoped under `body.archiveExplorer`. Keep the older reader usable. |
 | [catalogue.js](../../website/correspondence/catalogue.js) | Explorer, filters, story selections, specimen references, record details, navigation, page pairing, zoom and transcription display |
 | [archive-data.js](../../website/correspondence/archive-data.js) | Manifest, index and record reads, term postings, archive membership check for legacy bookmarks |
+| [people.html](../../website/correspondence/people.html), [people.js](../../website/correspondence/people.js) and [people.css](../../website/correspondence/people.css) | Index of correspondents, name search, collection filters and sorting. The sidebar link carries a single selected collection. See the [index guide](archive-data.md#index-of-correspondents) for editorial changes. |
 | [calendar.js](../../website/correspondence/calendar.js) and [calendar.css](../../website/correspondence/calendar.css) | Scrolling calendar, activity chart, reader month and shared letter previews. `catalogue.js` loads both files and handles record links and browser history. |
 | [favicon.svg](../../website/correspondence/favicon.svg) | Fossil Mount browser tab icon for Explorer and Page Pairs |
+| [touch-icon.png](../../website/correspondence/touch-icon.png) | 180-pixel Fossil Mount icon for link previews in Messages and other Apple surfaces |
 
 The favicon and the [source designs](../../website/correspondence/favicon-options/)
 carry `CC0-1.0` notices in their source files. To switch designs, replace
-`favicon.svg` and bump its version in `index.html`.
+`favicon.svg`, render the matching `touch-icon.png` at 180 by 180 pixels,
+and bump the icon URLs in `index.html` and the folder reader template in `cmu_reader.py`.
+With ImageMagick, use the `SVG:` input prefix. Compare the PNG against the SVG
+before release to check that the tail, body and legs rendered.
+
+```powershell
+magick -background none -density 576 "SVG:website/correspondence/favicon.svg" -resize 180x180 -strip "PNG32:website/correspondence/touch-icon.png"
+```
 
 The standalone mockups were design references. The reader files above implement
 the chosen design using real records. No mockup, old website mirror, exported
@@ -78,7 +99,8 @@ changes kept separate from transcription, rights, relationship and export work.
   The reader month uses the same colors and previews. Its heading opens
   the full calendar. Both views split dates with several letters into up to
   three bands and let readers page through every letter on that day.
-- Keep **Explore by story** visible, with chronological routes, context
+- Keep **Explore by story** collapsed below **Browse by type**. The reader
+  links to the story after the letter, with chronological routes, context
   and onward reading. Put **Licensing & attribution** in the footer. The
   reader offers **Letter details** or **Record details** at the bottom.
   That panel retains the record's rights and sources with a collapsible
@@ -94,7 +116,7 @@ changes kept separate from transcription, rights, relationship and export work.
   reference is available in Details.
   Keep partial pages, annotations, uncertainty marks and source-only states.
 - For a saved translation, keep the **Text language** selector beside
-  **Transcription**. On a readable page of a record labelled with one
+  **Transcription**. On a readable page of a record with at least one known
   non-English language, offer the **Google Translate** link in that row,
   including when the selector is present. The link opens the selected page's
   original text with its saved line breaks in a new tab. If the link would
@@ -102,7 +124,9 @@ changes kept separate from transcription, rights, relationship and export work.
   there. Language metadata describes the whole record, so the automatic
   link is omitted on mixed-language records.
 - Keep Smith and Shufeldt on the original reader via `./letters/?Smith` and
-  `./letters/?Shufeldt`. New shares open the selected reader directly with `?letter=<id>`.
+  `./letters/?Shufeldt`. Below those folders, a divider marks the dropdowns
+  that link to each imported collection's letters and telegrams in the Explorer.
+  New shares open the selected reader directly with `?letter=<id>`.
   Old individual bookmarks enter the folder reader. Only IDs present in the
   archive move on to Page Pairs. See the [Bird Projects handoff](../bird-projects-handoff.md)
   for the two site roots, source files and publication boundaries.

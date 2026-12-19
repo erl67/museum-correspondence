@@ -37,6 +37,11 @@ COLLECTIONS = {
 
 LEGACY_COLLECTIONS = ('diplodocus', 'douglass')
 
+DUPLICATE_SOURCE_NODES = frozenset({
+    '3NF9BVUZaIOSohgSdOaYBR9OYDr',  # CMU 85491, Carnegie to Frew, three matching pages.
+    '3NF92TBJy4dsXasYYnsg4F8uSmt',  # CMU 84918, Clark to Carnegie, four matching pages.
+})
+
 CATALOGUE_DATE_CORRECTIONS = {
     # The POWER Library Date field says 1011-04-14. Its title and the telegram's
     # Western Union receipt stamp both give April 14, 1911.

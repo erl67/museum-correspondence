@@ -164,16 +164,18 @@ favicon before the entry pages. It uses the saved website publisher login and
 works independently of the transcription export and batch release plan.
 Use a data release to introduce the [calendar index](cmu/archive-data.md#letter-calendar)
 or change date rules, indexed editorial text, sort rules, specimen search or story membership.
-To publish the latest completed transcriptions, run the publisher after the batch saves its
-working export. The same command can pick up completed records while a batch is still running.
+To publish the latest completed transcriptions and current reader layout together, run the
+publisher after the batch saves its working export. The same command can pick up completed
+records while a batch is still running.
 
 ```powershell
-.\scripts\Publish-CmuBatch.ps1 -Publish
+.\scripts\Publish-CmuBatch.ps1 -PublishAll
 ```
 
-`-Publish` prepares a snapshot from the latest fully written working export and publishes it with
-the current reader layout. Readings saved after it takes that snapshot are picked up on the next
-run. The About panel counts readings in the published archive index. A pending full or scan-only
+`-PublishAll` and `-Publish` run the same release. The publisher takes a snapshot from the latest
+fully written working export and sends changed archive files with the current reader layout.
+Readings saved after the snapshot are picked up on the next run. The About panel counts readings
+in the published archive index. A pending full or scan-only
 release retains its prepared collection and scan changes. If a snapshot's manifest is already
 live after an interruption, `-Publish` finishes that release before a later run takes a new snapshot.
 

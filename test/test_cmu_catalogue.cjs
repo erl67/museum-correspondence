@@ -77,6 +77,50 @@ test('a calendar hover needs only its browse page and repeated visits share it',
   await assert.rejects(archive.rows([64],{size:64,browse:[null,'../manifest.json']}),/Invalid archive asset/);
 });
 
+test('letter biographies skip passing pointers, share one request and discard stale replies', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const handlers = {};
+  const element = () => ({
+    children:[], style:{}, hidden:true,
+    replaceChildren(...children){this.children=children},
+    append(...children){this.children.push(...children)},
+    contains(child){return this.children.includes(child)},
+    getBoundingClientRect:()=>({left:0,top:80,bottom:120,width:300,height:200}),
+    addEventListener(){}, setAttribute(){}, removeAttribute(){},
+  });
+  const local = vm.createContext({setTimeout,clearTimeout,URLSearchParams,innerHeight:700,window:element(),
+    document:{...element(),createElement:element,documentElement:{clientWidth:360}}});
+  vm.runInContext(context.bindBiographies.toString(),local);
+  const tip = element();
+  const root = {...element(),addEventListener(type,handler){handlers[type]=handler}};
+  const name = bio => ({...element(),dataset:{bio},closest(){return this}});
+  const sender = {target:name('0')}, recipient = {target:name('1')};
+  const {promise,resolve} = Promise.withResolvers();
+  let requests=0;
+  const close = local.bindBiographies(root,tip,()=>{requests++;return promise});
+  handlers.pointerover(sender);
+  handlers.pointerout(sender);
+  t.mock.timers.tick(500);
+  assert.equal(requests,0);
+  handlers.pointerover(sender);
+  t.mock.timers.tick(200);
+  handlers.click(recipient);
+  assert.equal(requests,1);
+  resolve([{name:'Sender',bio:'A'},{name:'Recipient',bio:'B'}]);
+  await new Promise(done=>setImmediate(done));
+  assert.equal(tip.children[0].children[0].textContent,'Recipient');
+  assert.equal(tip.children[0].children[0].href,'people.html?q=Recipient&exact=1');
+  assert.equal(close(),true);
+  assert.equal(tip.hidden,true);
+  assert.equal(close(),false);
+  handlers.click(sender);
+  await new Promise(done=>setImmediate(done));
+  assert.equal(tip.children[0].children[0].textContent,'Sender');
+  assert.equal(requests,1);
+  handlers.scroll();
+  assert.equal(tip.hidden,true);
+});
+
 test('calendar analytics counts visible entries and distinguishes both sources of letter opens', async t => {
   const {calendarUsage}=await import('../website/correspondence/calendar.js');
   t.mock.timers.enable({apis:['setTimeout']});
@@ -166,6 +210,29 @@ test('record navigation stays inside the results even from a related record outs
   assert.deepEqual(adjacent(null,12),[8,9]);
 });
 
+test('correspondent links filter by role across aliases, excluding telegrams and other documents', () => {
+  const {countURL} = require('../website/correspondence/people.js');
+  const name = 'Scott, James B.';
+  const index = {groups:defaults.collection,types:['letters','reports'],
+    orders:{'Oldest first':[1,2,3,4,0]},correspondents:{[name]:[[2,0,3],[1,4]]},
+    numbers:[[0,0,'1909',0,1,[],2],[1,0,'1890',1,0,[],2],[0,0,'1899',2,1,[],3],
+      [0,0,'1901',0,1,[],6],[1,1,'1908',1,0,[],2]]};
+  const choices = {sender:[],recipient:[],language:[]};
+  for (const [role,expected] of [['sent',[2,0]],['received',[1]],['total',[1,2,0]]]) {
+    const params = new URL(countURL(name,role,''),location).searchParams;
+    const state = {...defaults,correspondent:context.readCorrespondent(params),
+      order:params.get('order'),type:params.get('type')};
+    const check = extra=>filtered({...state,...extra},index,choices,{});
+    assert.deepEqual(check(),expected);
+    assert.deepEqual(check({collection:['douglass']}),expected.filter(n=>n===1));
+    assert.deepEqual(check({year:'1899'}),expected.filter(n=>n===2));
+    assert.deepEqual(check({correspondent:null}),[1,2,0]);
+    assert.deepEqual(check({correspondent:null,type:'letters'}),[1,2,3,0]);
+    assert.deepEqual(context.readCorrespondent(pageLink(state,2).searchParams),state.correspondent);
+  }
+  assert.equal(context.readCorrespondent(new URLSearchParams({correspondent:name,role:'invalid'})),null);
+});
+
 test('language choices are alphabetical and no language is required by default', () => {
   assert.deepEqual(Array.from(languageOptions([multilingual, missing]), option => Array.from(option)), [
     ['english', 'English'], ['spanish', 'Spanish'],
@@ -207,7 +274,10 @@ test('Google Translate uses the original page text and line breaks with or witho
     const withTranslation = {...page, translations: [{language, text: 'Greetings. CM 0084.'}]};
     assert.equal(googleTranslatePage(withTranslation, ['German']).href, url.href);
   }
-  for (const languages of [[], ['unknown'], ['English'], ['en-US'], ['English', 'German']]) {
+  for (const languages of [['English', 'German'], ['German', 'English'], ['German', 'French'], ['unknown', 'German']]) {
+    assert.equal(googleTranslatePage(page, languages).href, url.href);
+  }
+  for (const languages of [[], ['unknown'], ['English'], ['en-US'], ['English', 'unknown'], ['English', 'en-GB']]) {
     assert.equal(googleTranslatePage(page, languages), null);
   }
   assert.equal(googleTranslatePage({...page, text: ''}, ['German']), null);

@@ -8,15 +8,17 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://gc.zgo.at/count.js; connect-src 'self' https://cmbirds.goatcounter.com/count; img-src 'self' data: https://cmbirds.goatcounter.com/count; base-uri 'self'; object-src 'none'">
   <title>Correspondence archives</title>
   <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml" sizes="any">
-  <link rel="stylesheet" href="catalogue.css?v=25">
+  <link rel="apple-touch-icon" href="touch-icon.png?v=2" sizes="180x180">
+  <link rel="stylesheet" href="catalogue.css?v=30">
   <script src="analytics.js?v=4" defer></script>
-  <script src="archive-data.js?v=9" defer></script>
-  <script src="catalogue.js?v=24" defer></script>
+  <script src="archive-data.js?v=11" defer></script>
+  <script src="catalogue.js?v=31" defer></script>
 </head>
 <body class="archiveExplorer">
 <noscript>Enable JavaScript to browse the correspondence.</noscript><div id="loading" role="status">Loading the correspondence archive…</div>
 
 <main id="gallery" tabindex="-1" aria-label="Letter viewer" hidden></main>
+<div id="bioTip" role="region" aria-label="Correspondent profiles" hidden></div>
 <dialog class="large" id="largeScan" aria-label="Expanded scan"></dialog>
 <div id="readerMessage" role="status" aria-live="polite"></div>
 <div id="explorer" hidden>
@@ -30,7 +32,7 @@
 <main>
  <section id="calendar" class="calendar" aria-label="Letter calendar" hidden></section>
  <section class="hero" aria-labelledby="title"><div class="wrap">
-  <div class="row lead"><div><h1 id="title">Correspondence</h1>
+  <div class="row lead"><div><h1 id="title">Museum Correspondence</h1>
    <p>Search letters, telegrams and field reports across the correspondence collections.</p></div>
    <button class="btn" id="random" data-act="random" aria-label="Random letter"><span data-i="dice"></span><span>Random<span class="desktop"> letter</span></span></button>
   </div>
@@ -63,8 +65,12 @@
      <h2>Explore by date</h2>
      <button class="calendarLaunch" data-act="calendar"><span class="calSample" aria-hidden="true"></span><span>Open calendar<small></small></span><span data-i="forward"></span></button>
    </section>
-   <section id="paths"><div class="row"><h2>Explore by story</h2><button id="fold" class="phone" data-act="fold" aria-controls="stories" aria-expanded="true">Hide</button></div><div id="stories"></div></section>
+   <a id="peopleEntry" href="people.html" hidden><span class="initials" aria-hidden="true">A–Z</span>Index of correspondents<span data-i="forward"></span></a>
    <section class="group" id="kinds"><h2>Browse by type</h2><div id="types"></div></section>
+   <details class="group" id="paths" hidden>
+    <summary>Explore by story</summary>
+    <div id="stories"></div>
+   </details>
    <section class="group" id="birds"><h2>Bird correspondence</h2>
     <a href="./letters/?Smith" target="_blank" rel="noopener">Daisy and Herbert Smith <span data-i="ext"></span></a>
     <a href="./letters/?Shufeldt" target="_blank" rel="noopener">Percy and Robert Shufeldt <span data-i="ext"></span></a>

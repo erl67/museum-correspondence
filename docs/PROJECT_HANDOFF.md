@@ -34,7 +34,7 @@ during this resumed work.
 Future correspondence layout work belongs in this project. Start with the
 [reader layout handoff](cmu/reader-layout.md) for the maintained files, design
 decisions, editorial additions, outstanding source checks and release scope.
-For published pages with text and one known non-English record language,
+For published pages with text and at least one known non-English record language,
 Page Pairs offers a Google Translate link alongside any saved translation.
 The link opens the original page text in a separate tab.
 
@@ -46,6 +46,19 @@ serve the catalogue and reader with the calendar controls hidden.
 The correspondence publisher adds the [calendar events](cmu/reader-layout.md#calendar-events-in-goatcounter)
 to the shared GoatCounter script when building the reader. Both calendars
 use the same script and distinguish full calendar actions from reader actions.
+
+The [Index of correspondents](cmu/archive-data.md#index-of-correspondents)
+is a separate page linked below the calendar. The data builder combines
+public sender and recipient fields with short editorial biographies and
+identification notes. Both views label entries with limited evidence as
+identification notes. Some identities and dates remain unresolved. New names
+receive a record reference until staff add a profile. The index covers
+Explorer collections only. It does not count mentions in letter text.
+Page Pairs uses the same profiles for the sender and recipient in the
+letter heading. Both views include direct Wikipedia links for matched
+individuals. Sent, Received and Total counts open the archive with a
+removable correspondent filter, letters only and oldest first. The first
+release with count links needs a fresh data build for the role filters.
 
 ### Andrew Carnegie Correspondence intake
 
@@ -95,8 +108,9 @@ transcription release with `scripts/Publish-CmuBatch.ps1`. Publication is a sepa
 The [incremental mirror workflow](outputs.md#correspondence-explorer) reuses the published scans
 and includes the changed record and search files. `scripts/Publish-CmuBatch.ps1 -PublishLayout`
 publishes the reader interface separately while transcription is in progress.
-Use `scripts/Publish-CmuBatch.ps1 -Publish` to prepare and publish completed readings from the latest
-fully written viewer export. For a separate snapshot review, use `-PrepareSnapshot` followed by
+Use `scripts/Publish-CmuBatch.ps1 -PublishAll` to publish completed readings from the latest
+fully written viewer export and the current reader layout together. `-Publish` runs the same
+release. For a separate snapshot review, use `-PrepareSnapshot` followed by
 `-Publish -UsePrepared`.
 Every CMU data publication rebuilds and verifies the current Explorer and Page Pairs layout.
 Both snapshot and regular releases standardize language labels across the browse filter and record

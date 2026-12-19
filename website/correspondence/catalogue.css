@@ -99,9 +99,9 @@
 .archive-letter-details > p { margin: 8px 0 0; font-size: .82rem; line-height: 1.45; }
 .archive-letter-details > .notice { padding: 8px 12px; }
 .archive-source { display: flex; flex-wrap: wrap; gap: 2px 12px; font: .82rem/1.5 system-ui, sans-serif; }
-.archive-shortcuts { margin-top: 36px; }
-.archive-shortcut-links { display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 0 24px 20px; }
-.archive-shortcut-links p { margin: 0; flex-basis: 100%; }
+.archive-shortcut-divider { margin: 28px 0 16px; border: 0; border-top: 1px solid var(--border, #bcc7bd); }
+.archive-shortcut-links { padding: 0 24px 20px; }
+.archive-shortcut-links .button { white-space: normal; }
 @media (760px < width <= 1100px) {
   [data-cmu-record] #record[data-wide-transcription="true"] { --scan-share: 35fr; --text-share: 65fr; }
 }
@@ -195,8 +195,10 @@ select:hover{border-color:#7e9289}
 .tabs button[aria-pressed=true]{color:var(--rust);font-weight:660;border-color:var(--rust)}
 .tabs button:hover{color:var(--rust)}
 .content{display:grid;grid-template-columns:minmax(249px,.77fr) minmax(0,2.23fr);gap:clamp(45px,5.3vw,86px);padding:33px 0 64px}
-aside .row{min-height:43px}
-#stories{margin-top:22px}
+#paths{padding-top:8px}
+#paths > summary{min-height:44px;padding:10px 0;color:var(--ink);font-size:.935rem;font-weight:600;cursor:pointer}
+#paths > summary:hover{color:var(--rust)}
+#stories{margin-top:14px}
 .story{padding:0 2px 24px 21px;gap:5px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;margin-left:6px;width:calc(100% - 6px);border-left:1px solid #bb9e85;position:relative;font-weight:400}
 .story::before{content:"";position:absolute;top:5px;left:-6px;width:9px;height:9px;border:1.5px solid #8d462d;background:var(--paper);border-radius:50%}
 .story:last-child{border-left-color:transparent;padding-bottom:0}
@@ -302,7 +304,7 @@ dialog.side{width:min(644px,100vw);height:100dvh;max-height:100dvh;border-radius
 .linked strong{font-weight:530}
 .linked small{font-size:.84rem;line-height:1.48;font-weight:400;display:block;color:var(--dim);margin-top:5px}
 .doc .linked:hover strong{color:var(--rust);text-decoration:underline}
-.phone,.narrow{display:none}
+.narrow{display:none}
 @media(min-width:1650px){&{--pad:5.2vw}.hero{padding-block:36px 27px}.content{padding-top:38px}}
 @media(max-width:1240px){
  &{--pad:3.65vw}
@@ -363,7 +365,6 @@ dialog.side{width:min(644px,100vw);height:100dvh;max-height:100dvh;border-radius
 @media(max-width:740px){
  &{--pad:4.6vw}
  .desktop{display:none!important}
- .phone{display:initial}
  header .row{min-height:61px}
  .wordmark{font-size:1.24rem;gap:7px}
  .wordmark img{width:36px}
@@ -395,12 +396,11 @@ dialog.side{width:min(644px,100vw);height:100dvh;max-height:100dvh;border-radius
  .tabs small{font-size:.83rem}
  .content{display:flex;flex-direction:column;gap:0;padding:19px 0 33px}
  aside{display:contents}
- #paths{order:1}
- #records{order:2;scroll-margin-top:12px}
- #kinds{order:3}
+ #records{order:1;scroll-margin-top:12px}
+ #kinds{order:2}
+ #paths{order:3}
  #birds{order:4}
- #paths h2,.resultTop h2{font-size:1.55rem}
- aside .row{min-height:30px}
+ .resultTop h2{font-size:1.55rem}
  #stories{display:grid;grid-template-columns:1fr 1fr;gap:17px 15px;margin:15px 0 24px}
  .story{margin-left:4px;padding:0 0 0 13px;gap:4px;width:calc(100% - 4px);border-color:#ba9b7c!important}
  .story .teaser{display:none}
@@ -427,9 +427,6 @@ dialog.side{width:min(644px,100vw);height:100dvh;max-height:100dvh;border-radius
  .doc .linked time{grid-column:1/-1}
  .doc .actions .btn{white-space:normal}
  .doc dl,.doc dd .link{font-size:.915rem}
- #stories[hidden]{display:none}
- #fold{min-height:32px;font-size:.85rem;color:var(--rust);text-decoration:underline;text-underline-offset:4px}
- #stories:empty{display:none}
 }
 @media(min-width:741px){
  .mobileSearch{display:contents}
@@ -556,13 +553,16 @@ button,a{touch-action:manipulation}
 .metaLine .collection,.captionLabel{color:var(--rust);font-size:.77rem;letter-spacing:.108em;font-weight:660;text-transform:uppercase;line-height:1.4}
 .headname{font-size:clamp(2.03rem,3.1vw,3.14rem);margin:9px 0 8px;letter-spacing:-.037em;line-height:1.1}
 .headname i{font-size:.82em;color:#966044;font-weight:400}
+#gallery .headname [data-bio]{display:inline;max-width:100%;vertical-align:baseline;font:inherit;letter-spacing:inherit;color:inherit;white-space:normal;overflow-wrap:anywhere;text-decoration:none}
+#gallery .headname [data-bio]:is(:hover,:focus-visible,[aria-expanded=true]){color:var(--rust)}
+#gallery .headname .recipient{max-width:100%}
+#bioTip{position:fixed;z-index:100;width:min(410px,100% - 24px);padding:17px 20px;background:var(--white);border:1px solid #c8cfc2;border-radius:8px;box-shadow:0 6px 24px #31221326;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
+#bioTip .profileName{display:block;color:var(--green);font:1.2rem/1.24 var(--serif)}
+#bioTip small{display:block;margin-top:8px;color:#57625c}
+#bioTip p{font-size:.93rem;line-height:1.5;margin-top:8px;white-space:pre-line}
+#bioTip .wikiLink{display:inline-block;font-size:.85rem;color:var(--green);margin-top:9px}
+#bioTip .profileName:not(:first-child){border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
 .intro .synopsis{max-width:93ch;line-height:1.53;font-size:1rem;color:#543f32;white-space:pre-line}
-#gallery .storyLink{text-align:left;flex:0 0 clamp(245px,23vw,350px);white-space:normal;display:block;border-left:1px solid #c8ac90;padding:2px 0 3px clamp(21px,2.4vw,42px);border-radius:0}
-.storyLink .captionLabel{display:block;font-size:.72rem;letter-spacing:.13em}
-.storyLink strong{display:flex;align-items:center;gap:11px;margin:6px 0 5px;font:400 clamp(1.31rem,1.85vw,1.74rem)/1.14 var(--serif);letter-spacing:-.024em;color:#65341f}
-#gallery .storyLink strong svg{width:21px;height:21px}
-.storyLink .tease{display:block;color:#694836;font-size:.925rem;line-height:1.47;font-weight:430;text-wrap:pretty;max-width:34ch}
-.storyLink:hover strong{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;color:var(--rust)}
 #stickyStrip{position:sticky;top:0;z-index:6;border-bottom:1px solid #d3d7cc;background:#fffef9;box-shadow:0 2px 4px #30291404}
 .readerTools{gap:clamp(16px,2vw,34px);justify-content:space-between;min-height:61px;padding-block:10px}
 #gallery .miniButton,.large .miniButton{border:1px solid transparent;border-radius:5px;padding:0 9px;height:35px;min-width:34px;gap:6px}
@@ -704,7 +704,6 @@ button,a{touch-action:manipulation}
 @media(max-width:1130px){
  #gallery{--padX:3.2vw}
  .heroRead .rwrap{gap:30px}
- #gallery .storyLink{padding-left:23px;flex-basis:236px}
  .sectHead .actText{display:none}
  .sectHead .scanSettings,.sectHead .textActions{gap:1px}
  #gallery .sectHead .miniButton{min-width:31px;padding-inline:5px}
@@ -717,9 +716,6 @@ button,a{touch-action:manipulation}
  .letterRefs{gap:16px}
 }
 @media(max-width:930px){
- #gallery .storyLink{flex-basis:204px;padding-left:18px}
- .storyLink .tease{font-size:.85rem}
- .storyLink strong{font-size:1.23rem}
  .heroRead .rwrap{gap:20px}
  #gallery .sectHead .miniButton{min-width:30px;padding-inline:4px}
  .sectHead .vr,.sectHead h2 small{display:none}
@@ -756,11 +752,6 @@ button,a{touch-action:manipulation}
  .metaLine{font-size:.8rem;gap:8px 10px}
  .metaLine>*+*{padding-left:10px}
  .metaLine .docType{display:none}
- #gallery .storyLink{display:flex;align-items:center;gap:10px;border:0;margin-top:10px;padding:2px 0}
- .storyLink .captionLabel{font-size:.635rem;letter-spacing:.085em}
- .storyLink strong{font-size:1.03rem;gap:5px;margin:0}
- #gallery .storyLink strong svg{width:16px}
- .storyLink .tease{display:none}
  .readerTools{gap:5px;flex-wrap:wrap;padding-block:7px;min-height:51px}
  #gallery .paneChoices button{padding:8px 10px;font-size:.815rem}
  #gallery .folioNav .miniButton{min-width:29px;padding-inline:4px}
@@ -814,9 +805,6 @@ button,a{touch-action:manipulation}
  .sectHead .scanSettings,.sectHead .textActions{gap:0}
  #gallery .singleFolio .onlyOne{display:none}
  #gallery .transLabel{flex-wrap:wrap}
- #gallery .storyLink{gap:7px}
- .storyLink .captionLabel{font-size:.6rem}
- .storyLink strong{font-size:.96rem}
  .metaLine{gap:7px}
  .paperText{padding:17px}
 }
@@ -829,7 +817,6 @@ button,a{touch-action:manipulation}
  #gallery .toolsGroup .miniButton{min-width:27px}
  .docNav{gap:6px}
  .metaLine{font-size:.75rem}
- .storyLink .captionLabel{letter-spacing:.04em}
  .headname{font-size:1.4rem}
 }
 
@@ -912,6 +899,10 @@ body.archiveExplorer #closeCalendar {gap:9px;font-weight:560}
 body.archiveExplorer #closeCalendar:hover {text-decoration:underline;text-underline-offset:4px}
 body.archiveExplorer #calendarEntry {padding:5px 0 26px;margin-bottom:21px;border-bottom:1px solid var(--line);order:0}
 body.archiveExplorer #calendarEntry h2 {margin:0 0 16px}
+body.archiveExplorer #peopleEntry {display:flex;align-items:center;gap:10px;padding:11px 12px;margin:0 0 22px;border:1px solid #d4d9c9;border-radius:6px;text-decoration:none;font-size:.94rem;font-weight:600}
+body.archiveExplorer #peopleEntry:hover {background:#f5e8d6;border-color:#c2a389}
+body.archiveExplorer #peopleEntry .initials {font:1.12rem var(--serif);color:var(--rust);white-space:nowrap}
+body.archiveExplorer #peopleEntry svg {margin-left:auto}
 body.archiveExplorer .calendarLaunch {display:flex;justify-content:flex-start;gap:15px;border-radius:6px;background:#f0efe4;border:1px solid #d4d9c9;padding:14px 15px;width:100%;text-align:left}
 body.archiveExplorer .calendarLaunch:hover {background:#f5e8d6;border-color:#c2a389}
 body.archiveExplorer .calendarLaunch small {display:block;color:var(--dim);font-weight:450;margin-top:4px;font-size:.82rem}
@@ -928,10 +919,6 @@ body.archiveExplorer #gallery .heroRead .rwrap:has(.miniCalendar) {gap:clamp(23p
 .miniCalendar:empty {min-height:203px;opacity:.45}
 @media(max-width:1140px) {
  body.archiveExplorer #gallery .heroRead .rwrap:has(.miniCalendar) {display:grid;grid-template-columns:225px 1fr;gap:12px 28px}
- #gallery .heroRead .miniCalendar {grid-row:1 / 3}
- body.archiveExplorer #gallery .heroRead:has(.miniCalendar) .storyLink {grid-column:2;display:block;border:none;padding:0}
- #gallery .heroRead:has(.miniCalendar) .storyLink .tease {display:none}
- #gallery .heroRead:has(.miniCalendar) .storyLink strong {font-size:18px;margin:2px 0}
  #gallery .heroRead:has(.miniCalendar) .headname {font-size:clamp(26px,3.4vw,36px)}
  body.archiveExplorer .calendarLaunch {padding:12px 9px;gap:9px}
  .calendarLaunch .calSample {width:50px}
@@ -942,6 +929,5 @@ body.archiveExplorer #gallery .heroRead .rwrap:has(.miniCalendar) {gap:clamp(23p
  body.archiveExplorer .calendarLaunch {gap:15px;padding:12px 16px}
  body.archiveExplorer #gallery .heroRead .rwrap:has(.miniCalendar) {grid-template-columns:1fr;gap:12px}
  #gallery .heroRead .miniCalendar {grid-column:1;grid-row:2;justify-self:stretch;width:min(100%,390px);--row:35px}
- body.archiveExplorer #gallery .heroRead:has(.miniCalendar) .storyLink {grid-column:1}
  .miniCalendar:empty {min-height:264px}
 }

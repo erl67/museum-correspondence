@@ -3,6 +3,7 @@ param(
     [Parameter(ParameterSetName = 'Prepare')]
     [string[]] $IncludeCollection,
     [Parameter(Mandatory, ParameterSetName = 'Publish')]
+    [Alias('PublishAll')]
     [switch] $Publish,
     [Parameter(ParameterSetName = 'Publish')]
     [switch] $UsePrepared,

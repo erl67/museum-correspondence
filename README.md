@@ -107,8 +107,20 @@ The [intake guide](docs/cmu/andrew-carnegie.md) covers staging and the handoff t
 
 Read the [CMU archive](https://ericlaslo.com/birds/correspondence/) or
 see the [website release workflow](docs/outputs.md#correspondence-explorer).
-In Page Pairs, use **Text language** to switch to saved English when available.
-For readable pages in records with one non-English language, use **Google Translate**
+Run `scripts/Publish-CmuBatch.ps1 -PublishAll` to publish the latest completed readings and
+current reader layout together.
+The [Index of correspondents](docs/cmu/archive-data.md#index-of-correspondents)
+opens below the calendar. Search by name, choose a collection or sort by letters
+sent, received or both. Select a count to see the matching letters in that
+collection, oldest first.
+
+In Page Pairs, hover over a name in the letter heading, focus it with
+Tab or tap it to read the biography or identification note. Select the
+name in the popup for the full index entry and references. A Wikipedia
+link opens the person's article in a new tab where a match is available.
+Press Escape or tap outside to dismiss the popup.
+Use **Text language** to switch to saved English when available.
+For readable pages in records with at least one known non-English language, use **Google Translate**
 beside the transcription to open the original text in a new tab, including when a saved
 translation is available. [Reader layout handoff](docs/cmu/reader-layout.md)
 

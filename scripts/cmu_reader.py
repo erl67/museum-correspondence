@@ -68,21 +68,22 @@ def reader_script(text):
 def reader_index(text, collection_keys=LEGACY_COLLECTIONS, in_progress=()):
     folders = []
     for key in collection_keys:
-        name = COLLECTIONS[key]['title']
+        title = COLLECTIONS[key]['title']
+        if 'correspondence' not in title.lower():
+            title += ' correspondence'
         label = COLLECTIONS[key]['label'] + ' archive'
-        url = f'../?collection={key}'
+        url = f'../?collection={key}&amp;type=letters'
         status = ' <span class="muted">· Scans available, transcription in progress</span>' if key in in_progress else ''
         folders.append(f'''        <details class="folder">
           <summary>{label} <span class="folder-count" data-archive-letter-count="{key}"></span>{status}</summary>
           <div class="archive-shortcut-links">
-            <p class="muted">{name}</p>
-            <a class="button" href="{url}&amp;type=letters">Browse letters and telegrams</a>
-            <a class="button" href="{url}">Browse all records</a>
+            <a class="button" href="{url}">Browse {title}</a>
           </div>
         </details>''')
     shortcuts = '\n'.join(folders)
     text = replace_once(text, '      <div id="results"></div>',
                         f'      <div id="results"></div>\n'
+                        f'      <hr class="archive-shortcut-divider">\n'
                         f'      <nav class="archive-shortcuts" aria-label="More letter archives">\n'
                         f'{shortcuts}\n      </nav>')
     text = replace_once(text, '<a href="./">Museum correspondence transcriptions',
@@ -96,8 +97,9 @@ def reader_index(text, collection_keys=LEGACY_COLLECTIONS, in_progress=()):
     text = replace_once(text, '<script src="./reader.js?',
                         '<script src="../archive-data.js?v=9" defer></script>\n  <script src="./reader.js?archive=2&amp;')
     return replace_once(text, '<link rel="stylesheet" href="../../assets/birds.css">',
-                        '<link rel="stylesheet" href="../../assets/birds.css">\n'
-                        '  <link rel="stylesheet" href="../catalogue.css?v=23">')
+                        '<link rel="apple-touch-icon" href="../touch-icon.png?v=2" sizes="180x180">\n'
+                        '  <link rel="stylesheet" href="../../assets/birds.css">\n'
+                        '  <link rel="stylesheet" href="../catalogue.css?v=28">')
 
 
 def reader_analytics(text):

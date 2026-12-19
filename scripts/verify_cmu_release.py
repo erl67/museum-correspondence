@@ -16,7 +16,7 @@ import requests
 
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT))
-from scripts.cmu_collections import COLLECTIONS, LEGACY_COLLECTIONS, source_manifest
+from scripts.cmu_collections import COLLECTIONS, DUPLICATE_SOURCE_NODES, LEGACY_COLLECTIONS, source_manifest
 from scripts.cmu_reader import DIRECTORY, LETTERS
 from scripts.cmu_data import checked as local_json, inventory, bucket
 
@@ -74,6 +74,9 @@ if __name__ == '__main__':
     filters = local_json(archive, directory['filters'])
     assert all(sorted(order) == list(range(len(rows))) for order in filters['orders'].values())
     assert len(filters['numbers']) == len(rows)
+    if 'people' in manifest:
+        name = manifest['people']
+        assert checked(name, fetch(ARCHIVE + name).content) == local_json(archive, name)
     if 'calendar' in manifest:
         name = manifest['calendar']['file']
         calendar = checked(name, fetch(ARCHIVE + name).content)
@@ -94,7 +97,7 @@ if __name__ == '__main__':
         sources = json.loads(source_manifest(key, WORK.parent).read_bytes())
         assert sources['inventory_complete'], key
         for record in sources['items']:
-            if record['collection'] == key:
+            if record['collection'] == key and str(record['node']) not in DUPLICATE_SOURCE_NODES:
                 node = str(record['node'])
                 additional_sources[(key, int(node) if node.isdecimal() else node)] = record
                 expected_rows[key] += 1
@@ -194,8 +197,13 @@ if __name__ == '__main__':
         archive_layout = ['index.html', 'archive-data.js', 'catalogue.js', 'catalogue.css', 'analytics.js']
         if 'calendar.js?' in (archive / 'catalogue.js').read_text(encoding='utf-8'):
             archive_layout.extend(['calendar.js', 'calendar.css'])
-        if 'href="favicon.svg' in (archive / 'index.html').read_text(encoding='utf-8'):
+        archive_index = (archive / 'index.html').read_text(encoding='utf-8')
+        if 'href="people.html' in archive_index:
+            archive_layout.extend(['people.html', 'people.js', 'people.css'])
+        if 'href="favicon.svg' in archive_index:
             archive_layout.append('favicon.svg')
+        if 'href="touch-icon.png' in archive_index:
+            archive_layout.append('touch-icon.png')
         for filename in (f'{LETTERS}/index.html', f'{LETTERS}/reader.js',
                          *(f'{DIRECTORY}/{name}' for name in archive_layout)):
             url = '/birds/' + (filename.removesuffix('index.html') if filename.endswith('/index.html') else filename)

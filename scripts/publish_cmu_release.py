@@ -19,7 +19,7 @@ sys.path.insert(0, str(WORK))
 
 from correspondence.discovery import stable
 from correspondence.storage import Store, atomic_bytes, lock
-from scripts.cmu_collections import (COLLECTIONS, LEGACY_COLLECTIONS, LOEB_CREATOR_CORRECTION,
+from scripts.cmu_collections import (COLLECTIONS, DUPLICATE_SOURCE_NODES, LEGACY_COLLECTIONS, LOEB_CREATOR_CORRECTION,
                                      LOEB_PRESIDENTIAL_RECORDS, carnegie_release_clearance,
                                      catalogue_dates, source_manifest)
 from scripts.cmu_publication import build as build_archive
@@ -39,13 +39,14 @@ FROZEN_EXPORT = WORK / 'publication-viewer-snapshot.json'
 UPLOAD_PLAN = WORK / 'batch-website-upload.json'
 SUBPAGE = DIRECTORY
 SUBPAGE_FILES = tuple(f'{SUBPAGE}/{name}' for name in (
-    'index.html', 'catalogue.css', 'catalogue.js', 'archive-data.js', 'calendar.js', 'calendar.css', 'favicon.svg'))
+    'index.html', 'catalogue.css', 'catalogue.js', 'archive-data.js', 'calendar.js', 'calendar.css', 'favicon.svg',
+    'touch-icon.png', 'people.html', 'people.js', 'people.css'))
 SUBPAGE_SOURCE = PROJECT / 'website' / SUBPAGE
 READER = f'{LETTERS}/reader.js'
 READER_INDEX = f'{LETTERS}/index.html'
 ANALYTICS = SUBPAGE + '/analytics.js'
 LAYOUT_FILES = (*SUBPAGE_FILES, READER, READER_INDEX, ANALYTICS)
-ENTRY_FILES = (SUBPAGE + '/index.html', READER_INDEX)
+ENTRY_FILES = (SUBPAGE + '/people.html', SUBPAGE + '/index.html', READER_INDEX)
 MANIFEST = SUBPAGE + '/manifest.json'
 BASELINE = WORK / 'source' / 'live-catalogue-verified.json'
 ARCHIVE_BASELINE = WORK / 'source' / 'live-archive-verified.json'
@@ -246,7 +247,7 @@ def prepare_scans(reader, keys):
     if not keys or set(keys) & baseline['collections'].keys():
         raise ValueError('A scan-only addition requires a collection outside the published archive.')
     atomic_bytes(PINNED_ARCHIVE_MANIFEST, payload)
-    archives = list(supplemental_records(keys))
+    archives = [item for item in supplemental_records(keys) if str(item['node']) not in DUPLICATE_SOURCE_NODES]
     restricted = source_links_only(archives)
     inventory = Store(WORK.parent / 'full-collection').latest('inventory')
     identifiers = read(WORK / 'public-catalogue-ids.json')
@@ -337,6 +338,9 @@ def prepare(reader, *, require_all_pages=False, snapshot=False, include_collecti
     if len(archives) != 1142 or any(not item.get('source_archive_id') or item.get('inventory_error') for item in archives):
         raise ValueError('Both archive inventories must be reconciled before the bulk catalogue release')
     supplemental = list(supplemental_records(collection_keys))
+    duplicate_scan_paths = {relative_page_path(item, page) for item in supplemental
+                            if str(item['node']) in DUPLICATE_SOURCE_NODES for page in archive_pages(item)}
+    supplemental = [item for item in supplemental if str(item['node']) not in DUPLICATE_SOURCE_NODES]
     archives.extend(supplemental)
     restricted = source_links_only(archives)
     if snapshot:
@@ -421,7 +425,7 @@ def prepare(reader, *, require_all_pages=False, snapshot=False, include_collecti
             if old_scans.get(scan['path']) != scan.get('revision'):
                 new_paths.add(reader.SCANS + scan['path'])
     manifest, archive_files = build_archive(SITE / SUBPAGE, {'letters': letters}, data['links'], data['unresolved'])
-    if previous_archive and set(old_scans) - {scan['path'] for row in letters for scan in row['scans']}:
+    if previous_archive and set(old_scans) - duplicate_scan_paths - {scan['path'] for row in letters for scan in row['scans']}:
         raise ValueError('A previously published archive scan would disappear')
     if snapshot and (new_paths or set(previous_archive['transcribed_ids']) - include_text):
         raise ValueError('The snapshot changes published scans or drops a published reading. Prepare a regular release instead.')
