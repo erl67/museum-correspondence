@@ -83,8 +83,11 @@ if __name__ == '__main__':
         assert calendar == local_json(archive, name)
         assert calendar['groups'] == filters['groups']
         assert calendar['size'] == directory['size'] and calendar['browse'] == directory['browse']
-        assert len({n for _, _, n in calendar['days']}) == len(calendar['days'])
-        assert all(rows[n]['collection'] == calendar['groups'][group] for _, group, n in calendar['days'])
+        entries = [entry[-2:] for key in ('days', 'monthOnly', 'otherDates') for entry in calendar.get(key, [])]
+        assert len({n for _, n in entries}) == len(entries)
+        assert all(0 <= n < len(rows) and rows[n]['collection'] == calendar['groups'][group] for group, n in entries)
+        if 'otherDates' in calendar:
+            assert len(entries) == len(rows)
     for key, filename in manifest['first'].items():
         first = [n for n in filters['orders']['Featured'] if not key or rows[n]['collection'] == key][:50]
         assert local_json(archive, filename) == [[n, rows[n]] for n in first]

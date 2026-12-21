@@ -16,9 +16,10 @@ viewer is retained as a reference. Explore the collections on
 [ericlaslo.com](https://ericlaslo.com/birds/correspondence/) or [cmbirds.org](https://cmbirds.org/correspondence/).
 The [original letter folders](https://ericlaslo.com/birds/correspondence/letters/) keep their separate reader.
 In Explorer, **Explore by date** opens a continuous calendar for the selected collections.
-Hover over or tap a colored day to preview a letter, then select the preview to read it.
-The month beside the letter works the same way. The calendars use letters with a full
-catalogue date and require a [data release with the calendar index](docs/cmu/archive-data.md#letter-calendar).
+Remove individual filters with their chips. **Clear all filters** shows the whole selected collection.
+Hover over or tap a colored day to preview a record, then select the preview to read it.
+The month beside the record works the same way. The calendar includes every document type,
+with separate entries for partial dates. It uses the [published calendar index](docs/cmu/archive-data.md#correspondence-calendar).
 The [GoatCounter event guide](docs/cmu/reader-layout.md#calendar-events-in-goatcounter)
 lists the separate usage counts for the full calendar and the reader calendar.
 The [archive data guide](docs/cmu/archive-data.md) explains the static search indexes,

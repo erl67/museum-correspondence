@@ -154,7 +154,7 @@ def publish_data(root, collections, rows, documents):
     manifest = dict(version=2, collections=collections, records=len(rows), pages=sum(r['scans'] for r in rows),
                     counts=counts, first=first, choices=asset(root, 'choices', data['choices']),
                     directory=asset(root, 'directory', directory))
-    if data['calendar']['days']:
+    if rows:
         # Reuse the existing browse files without a second trip for the search directory.
         calendar = dict(data['calendar'], size=PAGE, browse=directory['browse'])
         manifest['calendar'] = dict(file=asset(root, 'calendar', calendar), years=data['calendarYears'])

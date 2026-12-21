@@ -159,7 +159,8 @@ header .row{min-height:78px}
 .hero .lead p{font-size:1.05rem;line-height:1.55;margin-top:9px;text-wrap:pretty}
 .hero .btn:not(.primary){color:#71371f;background:#fffaf34a;border-color:#b5997e}
 .hero .btn:not(.primary):hover,.hero .btn.selected{background:#fffaf3;border-color:#985535}
-.hero #random{align-self:flex-end;margin-bottom:3px}
+.hero #random{align-self:flex-end;margin-bottom:3px;white-space:normal;text-align:center}
+.hero #random>span{min-width:0;overflow-wrap:anywhere}
 .searchline{display:flex;gap:12px;align-items:stretch;margin-top:23px}
 .searchbox{background:white;border:1px solid #b79f86;border-radius:7px;display:flex;gap:12px;align-items:center;min-width:0;flex:1;padding:5px 5px 5px 0}
 .searchbox:focus-within{outline:2px solid #965039;outline-offset:0}
@@ -244,6 +245,7 @@ select:hover{border-color:#7e9289}
 .chips{gap:7px;flex-wrap:wrap;margin:14px 0 3px}
 .chips:empty{display:none}
 .tag{font-size:.865rem;background:#f6ebdd;color:var(--rust);padding:7px 11px;border-radius:5px;max-width:100%;overflow-wrap:anywhere}
+.tag>span{min-width:0}
 .tag svg{width:15px;height:15px}
 .chips .link{margin-left:5px}
 .list{margin-top:16px;border-top:1px solid #cbd2c7}
@@ -283,6 +285,7 @@ footer{border-top:1px solid #d3dbcf;background:#eef1e9;color:#4a5e54}
 footer .wrap{padding:28px 0 35px;display:grid;grid-template-columns:1.08fr 1.7fr;gap:35px;align-items:start}
 footer .links{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:baseline}
 footer .links a,footer .links button{font-size:.935rem;text-decoration:underline;text-underline-offset:3px;text-align:left}
+footer .projects-home{display:inline-flex;align-items:center;gap:.35em}
 footer p{font-size:.895rem;line-height:1.6;max-width:84ch}
 
 dialog{max-width:100%;width:min(615px,94vw);padding:0;background:var(--paper);color:var(--text);border:1px solid var(--line);border-radius:12px;max-height:90dvh;box-shadow:0 20px 70px #1628293a;overscroll-behavior:contain}
@@ -392,7 +395,7 @@ dialog.side{width:min(644px,100vw);height:100dvh;max-height:100dvh;border-radius
  .hero .lead div{display:contents}
  .hero h1{font-size:clamp(2.05rem,6.7vw,2.65rem);align-self:center}
  .hero .lead p{grid-column:1/-1;grid-row:2;margin-top:1px;font-size:.96rem;max-width:none}
- .hero #random{grid-column:2;grid-row:1;margin:0;min-height:37px;font-size:.865rem;gap:6px}
+ .hero #random{grid-column:2;grid-row:1;margin:0;min-height:37px;max-width:min(34vw,180px);font-size:.865rem;gap:6px}
  .searchline{margin-top:16px;display:grid;grid-template-columns:1fr auto;row-gap:9px;column-gap:6px;align-items:center}
  .searchbox{display:contents}
  .mobileSearch{grid-column:1/-1;grid-row:1;display:flex;flex:1;align-items:center;gap:7px;min-width:0;background:white;border:1px solid #b79f86;border-radius:6px;padding:4px 4px 4px 11px}
@@ -852,7 +855,8 @@ button,a{touch-action:manipulation}
 
 
 
-#loading{margin:4vw auto;max-width:82ch;padding:20px}
+#explorer.pending :is(.links button,#random,#find,.collectionbar,.content){display:none}
+#loading,.hero noscript p{margin-top:1em;max-width:72ch}
 #tabs .wide{margin-left:-.25em}
 #fields{grid-template-columns:repeat(3,minmax(0,1fr))}
 .collectionPick{border:0;margin:13px 0}

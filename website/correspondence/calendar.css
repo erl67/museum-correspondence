@@ -1,24 +1,26 @@
-/* Letter calendar and Page Pairs month navigation */
+/* Correspondence calendar and Page Pairs month navigation */
 :is(.calendar,.letterPop,.miniCalendar) .dot {display:inline-block;background:var(--mark,#805790);width:12px;height:12px;border-radius:2.5px;flex:none}
 :is(.calendar,.letterPop,.miniCalendar) .visuallyQuiet {clip-path:inset(50%);overflow:hidden;width:1px;height:1px;position:absolute}
 .calendar {--side:clamp(15px,1.85vw,29px);--calspace:clamp(17px,4.9vw,85px);--row:clamp(39px,3.12vw,49px)}
 .calendar .calWrap {width:min(100% - 2 * var(--calspace),1370px);margin:auto}
 .calendar .calBanner {background:#f5e6d3;border-bottom:1px solid #e5d6c5}
-.calendar .calBanner .calWrap,.calTitle,.calActions,.dateJump,.calendar .turn,.monthHeading,.calendar .ctabs .calWrap,
+.calendar .calBanner .calWrap,.calTitle,.calendar .calActions,.dateJump,.calendar .turn,.monthHeading,.calendar .ctabs .calWrap,
 .popHead,.popFoot,.pageLetters,.miniHead {display:flex;align-items:center}
 .calendar .calBanner .calWrap {gap:18px;justify-content:space-between;padding-block:24px}
+.calendar .calHeading {min-width:0}
 .calendar .calTitle {gap:11px 24px;flex-wrap:wrap;align-items:baseline}
 body.archiveExplorer .calendar .calTitle h1 {font:400 clamp(42px,3.65vw,54px)/1.1 var(--serif);letter-spacing:-.044em;color:#482b20}
-.calendar .coverage {color:#745743;font-size:15px;white-space:nowrap}
+.calendar .coverage {color:#745743;font-size:15px}
 .calendar .coverage b {font-weight:600;margin:0 5px}
+.calendar .calendarFilters {margin-block:9px 0}
+.calendar .clearCalendarFilters {min-height:34px}
 .calendar .calActions {gap:18px}
 .calendar .turn {gap:7px}
-.calendar .dateJump {position:relative;gap:10px;white-space:nowrap}
+.calendar .dateJump {position:relative;gap:10px;white-space:nowrap;padding:7px 13px}
 .calendar .dateJump svg:last-of-type {width:16px;height:16px}
 .calendar .dateJump select {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .calendar .dateJump:focus-within {outline:3px solid #b05b19;outline-offset:3px}
 body.archiveExplorer .calendar .calActions :is(.dateJump,.dateArrow) {height:43px;border-radius:6px;border:1px solid #baa087;color:#6b361e;background:#fffaf366;font-size:15px;font-weight:560}
-.calendar .calActions .dateJump {padding:7px 13px}
 .calendar .dateArrow {width:43px;height:43px}
 body.archiveExplorer .calendar .calActions :is(.dateJump,.dateArrow:not(:disabled)):hover {border-color:#8a573d;background:#fffdf9}
 .calendar .ctabs {border-bottom:1px solid #dcded3;background:#fffef9}
@@ -42,6 +44,11 @@ body.archiveExplorer .calendar .ctabs button:hover {color:var(--rust)}
 body.archiveExplorer .calendar .monthHeading h2 {font:400 clamp(26px,2.18vw,34px)/1.16 var(--serif);letter-spacing:-.025em}
 .calendar .monthHeading h2 span {color:#78644e}
 .calendar .monthHeading>span {color:var(--dim);font-size:14px;font-variant-numeric:tabular-nums}
+.calendar .monthExtras {height:32px;margin-top:8px}
+.calendar .otherDateRecords {padding-block:10px 24px}
+:is(.calendar,.miniCalendar) .monthRecords {min-height:30px;padding:3px 8px;border:1px solid #c8cdc0;border-radius:4px;background:#fffef9;font-size:.86rem;line-height:1.25}
+:is(.calendar,.miniCalendar) .monthRecords:is(:hover,.viewing,[aria-current]) {border-color:#8a573d;background:#f5e6d3}
+.miniCalendar .monthRecords {margin-top:8px}
 :is(.calendar,.miniCalendar) .dateGrid {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;align-content:start;font-variant-numeric:tabular-nums}
 .calendar .dateGrid {grid-template-rows:22px repeat(6,var(--row))}
 :is(.calendar,.miniCalendar) .dayName {display:flex;align-items:center;justify-content:center;font-size:11.5px;text-transform:uppercase;color:#5a6c62;font-weight:640;letter-spacing:.085em;margin-bottom:3px}
@@ -117,7 +124,7 @@ body.archiveExplorer #gallery .miniCalendar .dateGrid :is(.emptyDate,.letterDate
 .miniCalendar .plural .num {font-size:11px;text-shadow:0 1px 1px #0004}
 .miniCalendar .crowded .bands b:first-child {flex:4}
 .miniCalendar .crowded .num {transform:translateY(-34%)}
-body.archiveExplorer #gallery .miniCalendar .dateGrid .letterDate[aria-current=date] {box-shadow:0 0 0 1px #fff,0 0 0 3px #412517;z-index:2}
+body.archiveExplorer #gallery .miniCalendar .dateGrid [aria-current=date] {box-shadow:0 0 0 1px #fff,0 0 0 3px #412517;z-index:2}
 @media(max-width:1140px) {
  .calendar .calTitle {gap:6px 18px}
  .calendar .coverage {font-size:14px}
@@ -131,7 +138,7 @@ body.archiveExplorer #gallery .miniCalendar .dateGrid .letterDate[aria-current=d
  .calendar .calBanner .calWrap {padding:19px 0}
  .calendar .calBody {padding:23px 0}
  .calendar .calActions {gap:8px}
- .calendar .calActions .dateJump {padding-inline:11px}
+ .calendar .dateJump {padding-inline:11px}
 }
 @media(max-width:760px){
  body.archiveExplorer.withCalendar header .row {min-height:58px}
@@ -149,8 +156,8 @@ body.archiveExplorer #gallery .miniCalendar .dateGrid .letterDate[aria-current=d
 }
 @media(max-width:635px) {
  .calendar .calBanner .calWrap {flex-wrap:wrap;gap:16px;padding:16px 0}
- .calendar .calTitle {width:100%;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between}
- .calendar .calActions {width:100%;justify-content:space-between}
+ .calendar .calHeading,.calendar .calActions {width:100%}
+ .calendar .calTitle {display:flex;justify-content:space-between}
  .calendar .ctabs .calWrap {display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
  body.archiveExplorer .calendar .ctabs button {font-size:14px;min-height:41px}
  body.archiveExplorer .calendar .ctabs button[aria-pressed=true]::after {height:2px}
@@ -179,7 +186,6 @@ body.archiveExplorer #gallery .miniCalendar .dateGrid .letterDate[aria-current=d
  .calendar .axis {font-size:11.75px}
  .calendar .dayName {font-size:10px}
  body.archiveExplorer .calendar .ctabs button {font-size:13px}
- .calendar .dateJump span {font-size:inherit}
 }
 @media(max-width:365px) {
  .calendar {--calspace:12px}

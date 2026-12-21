@@ -41,6 +41,10 @@ copies match every page in order. Both source records and scan sets remain in th
 | --- | --- | --- | --- |
 | Carnegie to Frew, 16 July 1896 | 85491 | `3NF9BVUZaIOSohgSdOaYBR9OYDr` | 3 |
 | Clark to Carnegie, 29 November 1896 | 84918 | `3NF92TBJy4dsXasYYnsg4F8uSmt` | 4 |
+| Lambie to Carnegie, 4 December 1889 | 85806 | `3NF8eaT6IigQDfDkNfwRo7vrtSg` | 1 |
+
+The two Lambie scans show the same page. Prepare a full release to remove the already
+published POWER Library entry from Explorer. Both saved transcriptions remain in the store.
 
 The telegram to S. H. Church dated 14 April 1911 has a POWER Library Date field of `1011-04-14`.
 The catalogue title and the telegram's receipt stamp give 1911. The item-specific correction in

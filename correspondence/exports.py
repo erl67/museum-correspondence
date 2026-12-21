@@ -148,7 +148,8 @@ def export_all(store, inventory, output, mapping=None):
             for field, value in meta.items():
                 for evidence in value["evidence"]:
                     evidence_rows.append(dict(letter_id=record["letter_id"], field=field,
-                                              certainty=value["certainty"], **evidence))
+                                              certainty=value["certainty"], image_id=evidence.get("image_id"),
+                                              quote=evidence.get("quote")))
             for entity in doc["entities"]:
                 entity_rows.append(dict(letter_id=record["letter_id"], kind=entity["kind"],
                                         value=entity["value"], normalized=entity.get("normalized"),

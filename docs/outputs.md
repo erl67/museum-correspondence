@@ -130,14 +130,19 @@ with no language recorded. Existing availability links still work.
 The year is the archive catalogue year.
 
 **Explore by date** follows the selected collections. Drag or swipe across
-months or jump to one from the list. Hover over or tap a colored date to
-preview a letter. Use the preview arrows to see other letters on the same
-day, then select the summary to read one. The smaller calendar in the
-reader works the same way. Select its month heading to see the full calendar.
+months or jump to one from the list. Remove a filter with its chip under
+the calendar heading. **Clear all filters** shows the full selection for
+the chosen collections.
+Hover over or tap a colored date to preview a record. Use the preview arrows
+to see other records on that date.
+**Day unknown** appears in months with month-only records. **Other dates**
+holds year-only dates, ranges and undated records. Select the month heading
+in the reader to open the full calendar.
 
 Select a record title to start reading. Each row shows a preview, its collection and document
-type, and a **Details** button. **Random letter** uses the current results to select a transcribed
-letter. The reader shows the full summary once above the scan and transcription pairs. Use
+type, and a **Details** button. **Random record** draws from the current results. With all
+types selected, it draws from transcribed letters when available.
+The reader shows the full summary once above the scan and transcription pairs. Use
 **Letter details** or **Record details** at the end of the record for the same summary, sources,
 and the optional citation. **Copy link** copies the stable record URL. **Licensing & attribution**
 appears in the footer. [Reader layout handoff](cmu/reader-layout.md)
@@ -162,7 +167,7 @@ This reads the current Explorer sources here and the website checkout’s folder
 templates and analytics. It stages the layout files in a temporary directory and uploads the scripts, styles and
 favicon before the entry pages. It uses the saved website publisher login and
 works independently of the transcription export and batch release plan.
-Use a data release to introduce the [calendar index](cmu/archive-data.md#letter-calendar)
+Use a data release to update the [calendar index](cmu/archive-data.md#correspondence-calendar)
 or change date rules, indexed editorial text, sort rules, specimen search or story membership.
 To publish the latest completed transcriptions and current reader layout together, run the
 publisher after the batch saves its working export. The same command can pick up completed

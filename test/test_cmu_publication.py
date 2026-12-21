@@ -35,6 +35,14 @@ class ArchivePublicationTests(unittest.TestCase):
         source = {'title': 'Maps -- Road to the quarry', 'genre': 'map'}
         self.assertEqual(browse_details({}, source), {'display_title': 'Road to the quarry'})
 
+    def test_pearl_douglass_sender_is_specific_to_the_signed_letter(self):
+        title = 'Correspondence, 1915 -- E. Douglass to W.J. Holland'
+        source = dict(title=title, genre='correspondence', item_id='Douglass_box00001_fld00204_bdl0001_doc0001')
+        self.assertEqual(browse_details({}, source), dict(display_title='Pearl Douglass → W.J. Holland',
+                                                          sender='Pearl Douglass', recipient='W.J. Holland'))
+        self.assertEqual(source['title'], title)
+        self.assertEqual(browse_details({}, dict(source, item_id='another-item'))['sender'], 'E. Douglass')
+
     def test_homepage_entry_is_idempotent_and_preserves_other_projects(self):
         original = '        <article aria-labelledby="letters-title">\nMuseum correspondence\n        </article>'
         updated = homepage_entry(original)
@@ -139,7 +147,7 @@ class ArchivePublicationTests(unittest.TestCase):
                 if row['collection'] in ('diplodocus', 'carnegie'):
                     self.assertEqual(documents[row['id']]['links'], [link])
 
-    def test_calendar_uses_real_days_and_release_positions_without_duplicating_letters(self):
+    def test_calendar_indexes_each_record_at_its_catalogued_precision(self):
         def letter(n, date, key='diplodocus', genre='letters'):
             source = dict(collection_key=key, url=f'https://example.test/{n}', title='A to B',
                           genre=genre, date=date, series='', holding='', item_id=str(n))
@@ -153,16 +161,20 @@ class ArchivePublicationTests(unittest.TestCase):
         with TemporaryDirectory() as temporary:
             root = Path(temporary)
             old, files = build(root, dict(letters=imprecise), [], [])
-            self.assertNotIn('calendar', old)
+            self.assertIn('calendar', old)
             earlier = load_records(root, old)
             self.assertEqual(inventory(old, checked(root, old['directory']), earlier[0]), files)
             new = [letter(15, '1908-03-06'), letter(14, '6 March 1908', 'douglass'),
                    letter(13, '29 February 1908'), letter(12, '1 January 1910')]
             manifest, files = build(root, dict(letters=new), [], [], existing=earlier)
+            self.assertEqual(manifest['counts']['typesByCollection'], {
+                'diplodocus': {'letters': 11, 'letter': 10, 'telegrams': 1, 'reports': 1},
+                'douglass': {'letters': 1, 'letter': 1},
+            })
             table = checked(root, manifest['directory'])
             rows, _ = load_records(root, manifest)
             item = manifest['calendar']
-            self.assertEqual(item['years'], {'diplodocus': [1908, 1910], 'douglass': [1908, 1908]})
+            self.assertEqual(item['years'], {'diplodocus': [1900, 1910], 'douglass': [1908, 1908]})
             self.assertIn(item['file'], files)
             self.assertEqual(inventory(manifest, table, rows), files)
             calendar = checked(root, item['file'])
@@ -170,9 +182,14 @@ class ArchivePublicationTests(unittest.TestCase):
             self.assertEqual(calendar['size'], table['size'])
             self.assertEqual([(date, calendar['groups'][group], rows[n]['node'])
                               for date, group, n in calendar['days']],
-                             [(19080229, 'diplodocus', 13), (19080306, 'douglass', 14),
+                             [(19080229, 'diplodocus', 13), (19080306, 'diplodocus', 10),
+                              (19080306, 'diplodocus', 11), (19080306, 'douglass', 14),
                               (19080306, 'diplodocus', 15), (19100101, 'diplodocus', 12)])
-            self.assertEqual(set(calendar), {'days', 'groups', 'size', 'browse'})
+            self.assertEqual([(date, rows[n]['node']) for date, _, n in calendar['monthOnly']],
+                             [(190003, 2), (190004, 3)])
+            self.assertEqual({rows[n]['node'] for _, n in calendar['otherDates']}, {0, 1, 4, 5, 6})
+            positions = [entry[-1] for key in ('days', 'monthOnly', 'otherDates') for entry in calendar[key]]
+            self.assertEqual(sorted(positions), list(range(len(rows))))
 
     def test_record_updates_leave_other_records_and_browse_lists_addressable(self):
         def record(number, text):

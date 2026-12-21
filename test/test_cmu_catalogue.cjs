@@ -21,6 +21,30 @@ const missing = catalogueEntry({collection: 'douglass', date: '1909', genre: 'Ma
 const defaults = {collection: ['diplodocus', 'douglass'], sender: [], recipient: [], year: 'all',
   period: 'all', type: 'all', language: 'all'};
 
+test('the public reader identifies the preferred entry page before scripts run', () => {
+  const html = fs.readFileSync(path.join(directory, 'index.html'), 'utf8');
+  assert.ok(html.includes('<link rel="canonical" href="https://cmbirds.org/correspondence/">'));
+  assert.ok(html.includes('<link rel="describedby" href="https://cmbirds.org/llms.txt">'));
+  assert.match(html, /<meta name="description" content="[^"]*CMNH/);
+  assert.match(html, /<title>[^<]*Correspondence Archive/);
+  assert.doesNotMatch(html, /noindex|nofollow|<div id="explorer"[^>]*hidden/i);
+  assert.match(fs.readFileSync(path.join(directory, 'people.html'), 'utf8'), /noindex/);
+});
+
+test('named archives use indexed senders and recipients and preserve explicit searches', () => {
+  const choices = {sender: [['tsmith', 'T. Smith']], recipient: [['abel', 'Abel, Louise']]};
+  const state = {scope: 'all', q: 'Smith correspondence archive', year: '1909'};
+  const search = changes => context.namedArchiveSearch({...state, ...changes}, choices);
+  assert.deepEqual({...search({})}, {scope: 'people', q: 'Smith', year: '1909'});
+  assert.equal(search({scope: 'people'}).q, 'Smith');
+  assert.equal(search({q: 'Louise Abel Correspondence Archives'}).q, 'Louise Abel');
+  assert.equal(search({q: 'Other correspondence archive'}).scope, 'all');
+  assert.equal(search({q: 'Smith Abel correspondence archive'}).scope, 'all');
+  assert.equal(search({q: '"Smith correspondence archive"'}).scope, 'all');
+  assert.equal(search({q: 'Smith correspondence'}).scope, 'all');
+  assert.equal(search({scope: 'text'}).q, state.q);
+});
+
 test('copied links keep the current site and only the archival ID', () => {
   const id = 'ltr_' + 'a'.repeat(32);
   for (const base of ['https://ericlaslo.com/birds/', 'https://cmbirds.org/']) {
@@ -184,14 +208,14 @@ test('calendar day positions, navigation and month totals follow the selected co
     days:[[18991231,0,7],[19000101,1,2],[19000101,2,4],[19000101,1,10],[19080101,0,0]]};
   const all=calendarSelection(index,index.groups);
   assert.deepEqual(all.order,[7,2,4,10,0]);
-  assert.deepEqual(all.days.get('1900-01-01').map(r=>r.key),['diplodocus','carnegie','diplodocus']);
+  assert.deepEqual(all.dates.get('1900-01-01').map(r=>r.key),['diplodocus','carnegie','diplodocus']);
   assert.equal(all.best,1900*12);
   assert.equal(all.totals.get(all.best).groups.get('diplodocus'),2);
   assert.equal(all.hi-all.lo,97);
   const subset=calendarSelection(index,['douglass','carnegie']);
   assert.deepEqual(subset.order,[7,4,0]);
-  assert.deepEqual(subset.days.get('1900-01-01'),[{key:'carnegie',number:4}]);
-  assert.equal(calendarSelection(index,[]).days.size,0);
+  assert.deepEqual(subset.dates.get('1900-01-01'),[{key:'carnegie',number:4}]);
+  assert.equal(calendarSelection(index,[]).dates.size,0);
   const only=calendarSelection(index,['diplodocus']);
   assert.equal(only.lo,only.hi);
   assert.deepEqual(only.order,[2,10]);
@@ -199,6 +223,22 @@ test('calendar day positions, navigation and month totals follow the selected co
   assert.deepEqual(matched.order,[4,10]);
   assert.equal(matched.totals.get(matched.best).count,2);
   assert.equal(calendarSelection(index,index.groups,new Set()).order.length,0);
+});
+
+test('month-only and other calendar dates remain browsable within the current selection', async () => {
+  const {calendarSelection}=await import('../website/correspondence/calendar.js');
+  const index={groups:['diplodocus','douglass'], days:[[19280316,0,1],[19280401,1,4]],
+    monthOnly:[[192803,0,2],[192803,1,5]], otherDates:[[0,3],[1,6]]};
+  const all=calendarSelection(index,index.groups);
+  assert.deepEqual(all.order,[1,2,5,4,3,6]);
+  assert.equal(all.dated,4);
+  assert.equal(all.totals.get(1928*12+2).count,3);
+  const subset=calendarSelection(index,index.groups,new Set([2,3]));
+  assert.deepEqual(subset.order,[2,3]);
+  assert.deepEqual(subset.dates.get('1928-03'),[{key:'diplodocus',number:2}]);
+  assert.deepEqual(subset.dates.get('other'),[{key:'diplodocus',number:3}]);
+  assert.equal(subset.other,1);
+  assert.equal(subset.dates.has('1928-03-01'),false);
 });
 
 test('record navigation stays inside the results even from a related record outside them', () => {
@@ -259,6 +299,51 @@ test('compact filters combine availability, language, people and year and surviv
   assert.equal(params.get('q'), 'excavation');
   assert.equal(params.get('page'), '2');
   assert.equal(pageLink(defaults, 1).searchParams.get('language'), null);
+});
+
+test('collection type totals match the browse filters for single, combined and empty selections', () => {
+  const {typeCountsByCollection, sumTypeCounts} = require(path.join(directory, 'catalogue.js'));
+  const index = {
+    groups: ['diplodocus', 'douglass', 'carnegie'], types: ['letters', 'reports', 'visual'],
+    numbers: [
+      [0, 0, '1907', 0, 0, [], 3], [0, 0, '1907', 0, 0, [], 7], [0, 2, '1908', 0, 0, [], 3],
+      [1, 0, '1909', 0, 0, [], 3], [1, 1, '1909', 0, 0, [], 3], [1, 1, '1910', 0, 0, [], 7],
+      [2, 0, '1911', 0, 0, [], 3],
+    ],
+    orders: {Featured: [0, 1, 2, 3, 4, 5, 6]},
+  };
+  const choices = {sender: [], recipient: [], language: []};
+  const totals = typeCountsByCollection(index);
+  assert.deepEqual(totals.diplodocus, {letters: 2, letter: 1, telegrams: 1, visual: 1});
+  assert.deepEqual(sumTypeCounts(totals, ['diplodocus', 'douglass']),
+    {letters: 3, letter: 2, telegrams: 2, visual: 1, reports: 2});
+  for (const collection of [[], ['douglass'], ['diplodocus', 'carnegie'], index.groups]) {
+    const expected = sumTypeCounts(totals, collection);
+    for (const type of ['letters', 'letter', 'telegrams', 'reports', 'visual', 'business']) {
+      const state = {...defaults, collection, order: 'Featured', type};
+      assert.equal(filtered(state, index, choices, {}).length, expected[type] || 0);
+    }
+  }
+});
+
+test('type counts describe the sender matches across all available document types', () => {
+  const index = {
+    groups: defaults.collection, types: ['letters', 'reports'],
+    numbers: [
+      [0, 0, '1909', 0, 0, [], 3], [0, 0, '1909', 0, 0, [], 7], [0, 1, '1909', 0, 0, [], 3],
+      [0, 1, '1909', 1, 0, [], 3], [0, 0, '1910', 0, 0, [], 3], [1, 0, '1909', 0, 0, [], 3],
+    ],
+    orders: {Featured: [0, 1, 2, 3, 4, 5]},
+  };
+  const choices = {sender: [['wjholland'], ['earldouglass']], recipient: [], language: []};
+  const state = {...defaults, collection: ['diplodocus'], sender: ['wjholland'], year: '1909', order: 'Featured'};
+  const matches = filtered(state, index, choices, {});
+  const reports = context.resultsByType(matches, index, 'reports');
+  assert.deepEqual(Array.from(reports.numbers), [2]);
+  assert.deepEqual({...reports.typeCounts}, {letters: 2, letter: 1, telegrams: 1, reports: 1});
+  const empty = context.resultsByType(matches, index, 'visual');
+  assert.equal(empty.numbers.length, 0);
+  assert.deepEqual({...empty.typeCounts}, {...reports.typeCounts});
 });
 
 test('name filters match any checked value per role and preserve selections in links', () => {

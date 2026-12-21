@@ -10,14 +10,14 @@ DIRECTORY = 'correspondence'
 LETTERS = f'{DIRECTORY}/letters'
 ANALYTICS_PATH = f'/birds/{DIRECTORY}/'
 CALENDAR_EVENTS = {
-    'view': 'View full letter calendar',
+    'view': 'View full correspondence calendar',
     'month': 'Change month in full calendar',
-    'preview': 'Preview a letter in full calendar',
-    'letter-open': 'Open a letter from full calendar',
+    'preview': 'Preview a record in full calendar',
+    'letter-open': 'Open a record from full calendar',
     'mini-use': 'Use the calendar beside a letter',
     'mini-month': 'Change month in reader calendar',
-    'mini-preview': 'Preview a letter in reader calendar',
-    'mini-letter-open': 'Open a letter from reader calendar',
+    'mini-preview': 'Preview a record in reader calendar',
+    'mini-letter-open': 'Open a record from reader calendar',
     'mini-expand': 'Expand reader calendar to full calendar',
     'collection-all': 'Show all collections in calendar',
     **{f'collection-{key}': f'Show {config["label"]} in calendar' for key, config in COLLECTIONS.items()},

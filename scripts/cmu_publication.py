@@ -7,7 +7,7 @@ import re
 import unicodedata
 
 from scripts.cmu_data import publish_data
-from scripts.cmu_collections import COLLECTIONS, collection_key
+from scripts.cmu_collections import CATALOGUE_SENDER_CORRECTIONS, COLLECTIONS, collection_key
 
 
 LANGUAGE_NAMES = {
@@ -42,6 +42,7 @@ def browse_details(letter, source):
                       re.search(r'correspondence|telegram|letter|annual report', source['genre'], re.I))
     if len(people) == 2 and correspondence:
         sender, recipient = (name.strip() for name in people)
+        sender = CATALOGUE_SENDER_CORRECTIONS.get(source.get('item_id'), sender)
         return dict(display_title=f'{sender} → {recipient}', sender=sender, recipient=recipient)
     details = dict(display_title=short_title)
     if correspondence:

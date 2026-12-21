@@ -2,7 +2,7 @@
 
 // Use the reader's own date, name, document and editorial rules at publication time.
 const fs = require('node:fs');
-const {entryFor, languageOptions, personLabel, nameOrder, rank, chronological, datedLetter} =
+const {entryFor, languageOptions, personLabel, nameOrder, rank, chronological, calendarDate, typeCountsByCollection, sumTypeCounts} =
   require('../website/correspondence/catalogue.js');
 const input = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const fields = fs.openSync(process.argv[3], 'w');
@@ -35,25 +35,32 @@ const orders = {
   'Oldest first': sort(chronological),
   'Newest first': sort((a,b)=>Number(!a.item.date)-Number(!b.item.date)||chronological(b,a))
 };
-const counts = {collections:{},letters:{},types:{},stories:{}};
+const typesByCollection = typeCountsByCollection({groups,types,numbers});
+const counts = {collections:{},letters:{},types:sumTypeCounts(typesByCollection,groups),typesByCollection,stories:{}};
 for (const r of rows) {
   const key = r.item.collection;
   counts.collections[key] = (counts.collections[key] || 0) + 1;
   counts.letters[key] = (counts.letters[key] || 0) + Number(r.type === 'letters');
-  counts.types[r.type] = (counts.types[r.type] || 0) + 1;
-  if (r.telegram) counts.types.telegrams = (counts.types.telegrams || 0) + 1;
 }
 // Positions are local to this manifest. Previews and links use the original browse rows.
-const calendar = {groups, days:[]};
+const calendar = {groups, days:[], monthOnly:[], otherDates:[]};
 const calendarYears = {};
 for (const i of orders['Oldest first']) {
   for (const story of rows[i].paths) (counts.stories[story] ??= []).push(i);
   const r = rows[i];
-  if (!datedLetter(r)) continue;
-  calendar.days.push([Number(r.sort.replaceAll('-','')), numbers[i][0], i]);
-  const years = calendarYears[r.item.collection] ??= [Number(r.year),Number(r.year)];
-  years[1] = Number(r.year);
+  const date = calendarDate(r), group = numbers[i][0];
+  if (!date) {
+    calendar.otherDates.push([group,i]);
+    continue;
+  }
+  const bucket = date.length===10 ? calendar.days : calendar.monthOnly;
+  bucket.push([Number(date.replaceAll('-','')),group,i]);
+  const year = Number(date.slice(0,4));
+  const years = calendarYears[r.item.collection] ??= [year,year];
+  years[0] = Math.min(years[0],year);
+  years[1] = Math.max(years[1],year);
 }
+calendar.monthOnly.sort((a,b)=>a[0]-b[0]);
 // Only the nearest two transcribed records in each collection appear in the reader.
 // Keep three candidates per date so the selected letter can be excluded.
 const near = [];

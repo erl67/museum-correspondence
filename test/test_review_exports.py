@@ -285,6 +285,27 @@ class ReviewExportTests(Workspace):
         bundle = read_json(self.root / "exports" / "viewer.json")
         self.assertTrue(all(s["mapping_status"] == "missing_mapping" for s in bundle["letters"][0]["scans"]))
 
+    def test_metadata_evidence_with_extra_text_uses_existing_csv_columns(self):
+        document = deepcopy(self.doc)
+        evidence = dict(image_id=self.letter["image_ids"][0], quote="Dear B.", text="Additional evidence text")
+        document["metadata"]["recipient"].update(value="B.", normalized="B.", certainty="explicit",
+                                                evidence=[evidence])
+        clock = Clock()
+        saved, _ = transcribe(self.store, self.letter, self.request, self.config,
+                              lambda: FakeTransport([response(document)]), fresh=True,
+                              quota=Quota(self.config, clock.time, clock.sleep))
+        self.assertEqual(saved["execution"], "complete")
+
+        output = self.root / "exports"
+        export_all(self.store, self.inventory, output)
+
+        with (output / "evidence.csv").open(encoding="utf-8-sig", newline="") as stream:
+            self.assertEqual(list(csv.DictReader(stream)), [dict(
+                letter_id=self.letter["letter_id"], field="recipient", certainty="explicit",
+                image_id=evidence["image_id"], quote=evidence["quote"])])
+        viewer = read_json(output / "viewer.json")
+        self.assertEqual(viewer["letters"][0]["metadata"]["recipient"]["evidence"], [evidence])
+
     def test_export_rejects_source_directory(self):
         with self.assertRaises(ValueError):
             export_all(self.store, self.inventory, self.inputs / "reports")

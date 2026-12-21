@@ -38,11 +38,11 @@ For published pages with text and at least one known non-English record language
 Page Pairs offers a Google Translate link alongside any saved translation.
 The link opens the original page text in a separate tab.
 
-Explorer and Page Pairs share a [letter calendar](cmu/archive-data.md#letter-calendar).
+Explorer and Page Pairs share a [correspondence calendar](cmu/archive-data.md#correspondence-calendar).
 The release builder derives the date index from public browse rows. The reader
 loads the same index for the scrolling calendar and the month beside a letter.
-The first rollout requires a newly prepared data release. Older manifests still
-serve the catalogue and reader with the calendar controls hidden.
+The expanded index includes every record type and retains the precision of
+catalogue dates. It takes effect with a new data release.
 The correspondence publisher adds the [calendar events](cmu/reader-layout.md#calendar-events-in-goatcounter)
 to the shared GoatCounter script when building the reader. Both calendars
 use the same script and distinguish full calendar actions from reader actions.

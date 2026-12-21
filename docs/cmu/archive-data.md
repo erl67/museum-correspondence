@@ -13,6 +13,10 @@ A first visit requests `manifest.json`, the filter choices and one prepared
 page of up to 50 results. The same shortcut works for a single collection.
 The manifest holds collection, document and transcription counts. The
 original reader can show archive counts without downloading the Explorer.
+**Browse by type** counts all matches in the selected collections. A
+search or other filter narrows the counts across all result pages. Each
+number previews switching to that type with the other filters applied.
+Collection-only counts use the manifest where available.
 
 A permanent record link uses the archival ID in `?letter=`. The directory
 locates a small lookup table using the first two hex digits after `ltr_`.
@@ -39,32 +43,34 @@ indexed by their first two characters. Quoted phrases can require additional
 document reads. Broad searches, more distinct filter choices, and a greater
 share of transcribed records can still increase processing and transfer sizes.
 
-## Letter calendar
+## Correspondence calendar
 
-The optional `calendar` entry in the version 2 manifest gives the first and
-last years per collection in `years` and a content-addressed index in `file`.
-Prepare a new data release to introduce it. A layout update alone leaves
-the controls hidden with an older manifest. A release without dated letters
-omits the entry.
+The `calendar` entry gives the year ranges per collection in `years` and
+a content-addressed index in `file`. A new data release adds every public
+record to the calendar. The reader also accepts older indexes containing
+dated letters only.
 
-The builder uses the same dates and document types as the catalogue. It
-includes letters with a valid year, month and day, even when only scans are
-available. Partial dates, impossible dates, telegrams and other document
-types remain searchable in the catalogue. No missing day is inferred.
-The index records `[YYYYMMDD, collection position, browse row number]` for
-each letter, ordered by date and then archival ID. The collection position
-indexes `groups`. The `size` and `browse` fields reuse the directory's page
-size and file names. Row numbers and collection positions belong to the
-same release as the manifest.
+Each record belongs to one date group based on its catalogue date.
 
-The catalogue uses the year ranges for its entry above **Explore by story**.
-The calendar code, styles and index load on opening the calendar or a dated
-letter. Only the visible months and up to two on each side have grids in
-the page. Browsing months and changing collections use the loaded index.
-A preview reuses a loaded row or fetches its browse page directly. Other
-letters on that page share the request. Previews use the existing summary
-or availability note and link to the archival ID. The scan and full text
-load when a reader opens the letter.
+- `days` holds `[YYYYMMDD, collection position, browse row number]` for
+  records with a valid day.
+- `monthOnly` holds `[YYYYMM, collection position, browse row number]` for
+  records dated to a month. Each month exposes those records under **Day unknown**.
+- `otherDates` holds `[collection position, browse row number]` for remaining
+  records, including year-only dates, ranges, invalid dates and undated items.
+  **Other dates** shows the catalogue date in each preview.
+
+The collection position indexes `groups`. The `size` and `browse` fields
+reuse the directory's page size and file names. Row numbers and collection
+positions belong to the same release as the manifest.
+
+The calendar code, styles and index load when a reader opens either calendar.
+Page Pairs opens at the record's catalogue month and marks its day when known.
+Only the visible months and up to two on each side have grids in the page.
+Browsing months and changing collections use the loaded index. A preview
+reuses a loaded row or fetches its browse page directly. Records on that
+page share the request. Previews use the existing summary or availability
+note and link to the stable record. The scan and full text load on opening it.
 
 ## Index of correspondents
 
@@ -85,8 +91,8 @@ stay plain text. The archive and calendar lists do not request profiles.
 
 [cmu_people.py](../../scripts/cmu_people.py) reads the public sender and
 recipient fields in the Explorer collections. An entry can have zero letters
-if the person only appears in another document type. The calendar's letter
-classification applies, including undated and partly dated letters here.
+if the person only appears in another document type. Counts include undated
+and partly dated letters.
 Each catalogue record contributes at most once per person per role.
 Separate copies count separately. Joint signatures credit each named person.
 Only the primary exchange counts in titles that also describe enclosures.

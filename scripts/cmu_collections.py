@@ -40,7 +40,14 @@ LEGACY_COLLECTIONS = ('diplodocus', 'douglass')
 DUPLICATE_SOURCE_NODES = frozenset({
     '3NF9BVUZaIOSohgSdOaYBR9OYDr',  # CMU 85491, Carnegie to Frew, three matching pages.
     '3NF92TBJy4dsXasYYnsg4F8uSmt',  # CMU 84918, Clark to Carnegie, four matching pages.
+    '3NF8eaT6IigQDfDkNfwRo7vrtSg',  # CMU 85806, Lambie to Carnegie, one matching page.
 })
+
+CATALOGUE_SENDER_CORRECTIONS = {
+    # CMU 87391 is catalogued under E. Douglass. Page 3 is signed
+    # “Pearl C. Douglass” with “Mrs. Earl Douglass” below the signature.
+    'Douglass_box00001_fld00204_bdl0001_doc0001': 'Pearl Douglass',
+}
 
 CATALOGUE_DATE_CORRECTIONS = {
     # The POWER Library Date field says 1011-04-14. Its title and the telegram's

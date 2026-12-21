@@ -1,4 +1,4 @@
-// Calendar positions belong to the loaded release. Only the browse row supplies a letter link.
+// Calendar positions belong to the loaded release. Only the browse row supplies a record link.
 const monthNames = 'January February March April May June July August September October November December'.split(' ')
 const weekdays = 'Sunday Monday Tuesday Wednesday Thursday Friday Saturday'.split(' ')
 const monthOf = iso => Number(iso.slice(0,4))*12 + Number(iso.slice(5,7)) - 1
@@ -9,59 +9,83 @@ const monthLabel = m => monthNames[m%12]+' '+year(m)
 const dayOfWeek = iso => new Date(iso+'T00:00:00Z').getUTCDay()
 const longDate = iso => weekdays[dayOfWeek(iso)]+', '+Number(iso.slice(-2))+' '+monthLabel(monthOf(iso))
 const count = n => n.toLocaleString('en-US')
-const many = n => count(n)+(n===1?' letter':' letters')
+const many = n => count(n)+(n===1?' record':' records')
 const clamp = (n,min,max) => Math.max(min,Math.min(max,n))
+const dateButton = '[data-day],[data-date]'
+const dateFor = button => button.dataset.day||button.dataset.date
 
 export function calendarSelection(index,keys,allowed=null){
- const days=new Map(), totals=new Map(), order=[]
+ const dates=new Map(), totals=new Map()
  const selected=new Set(keys)
- for(const [date,group,number] of index.days){
-  const key=index.groups[group]
-  if(!selected.has(key)||(allowed&&!allowed.has(number)))continue
-  const digits=String(date).padStart(8,'0')
-  const iso=digits.slice(0,4)+'-'+digits.slice(4,6)+'-'+digits.slice(6)
-  const month=monthOf(iso)
-  if(!days.has(iso))days.set(iso,[])
-  days.get(iso).push({key,number})
-  if(!totals.has(month))totals.set(month,{count:0,groups:new Map()})
-  const item=totals.get(month)
-  item.count++
-  item.groups.set(key,(item.groups.get(key)||0)+1)
-  order.push(number)
+ const includes=(key,number)=>selected.has(key)&&(!allowed||allowed.has(number))
+ function addDates(entries,length){
+  for(const [date,group,number] of entries){
+   const key=index.groups[group]
+   if(!includes(key,number))continue
+   const digits=String(date).padStart(length,'0')
+   const ym=digits.slice(0,4)+'-'+digits.slice(4,6)
+   const slot=length===8?ym+'-'+digits.slice(6):ym
+   const month=monthOf(ym)
+   if(!dates.has(slot))dates.set(slot,[])
+   dates.get(slot).push({key,number})
+   if(!totals.has(month))totals.set(month,{count:0,groups:new Map()})
+   const item=totals.get(month)
+   item.count++
+   item.groups.set(key,(item.groups.get(key)||0)+1)
+  }
  }
- const months=[...totals.keys()]
+ addDates(index.days,8)
+ addDates(index.monthOnly||[],6)
+ // Month-only records follow the known days in their month.
+ const order=[...dates].sort(([a],[b])=>a.padEnd(10,'9').localeCompare(b.padEnd(10,'9')))
+  .flatMap(([,records])=>records.map(r=>r.number))
+ const dated=order.length
+ const other=(index.otherDates||[]).map(([group,number])=>({key:index.groups[group],number}))
+  .filter(({key,number})=>includes(key,number))
+ if(other.length){
+  dates.set('other',other)
+  for(const {number} of other)order.push(number)
+ }
+ const months=[...totals.keys()].sort((a,b)=>a-b)
  // Start where the most collections overlap, then prefer busier months.
  const best=months.reduce((a,b)=>{
   const x=totals.get(a),y=totals.get(b)
   return y.groups.size>x.groups.size||y.groups.size===x.groups.size&&y.count>x.count?b:a
  },months[0])
- return {days,totals,order,months,lo:months[0],hi:months.at(-1),best}
+ return {dates,totals,order,dated,other:other.length,months,lo:months[0],hi:months.at(-1),best}
 }
 
 const color = key => ['diplodocus','douglass','carnegie'].includes(key)?key:'otherCollection'
 
-function grid(m,days,labels,current){
+function grid(m,dates,labels,current){
  const start=dayOfWeek(monthKey(m)+'-01')
  const total=new Date(Date.parse(monthKey(m+1)+'-01T00:00:00Z')-1).getUTCDate()
  const mini=!!current
  let html=weekdays.map(d=>`<span class="dayName">${d.slice(0,mini?1:3)}</span>`).join('')
  for(let n=0;n<start;n++)html+='<span aria-hidden="true"></span>'
  for(let n=1;n<=total;n++){
-  const iso=monthKey(m)+'-'+pad(n), list=days.get(iso)
-  if(!list){html+=`<span class="emptyDate">${n}</span>`;continue}
+  const iso=monthKey(m)+'-'+pad(n), list=dates.get(iso)
+  const marker=current===iso?' aria-current="date"':''
+  if(!list){html+=`<span class="emptyDate"${marker}>${n}</span>`;continue}
   const size=list.length
   const unique=[...new Set(list.map(r=>r.key))]
   const label=longDate(iso)+', '+many(size)+', '+unique.map(k=>labels[k]).join(', ')
-  // On busy days reserve a stripe for each collection. Paging always covers every letter.
+  // On busy days reserve a stripe for each collection. Paging covers every record.
   const heads=unique.map(k=>list.find(r=>r.key===k))
   const bands=size<=3?list:heads.concat(list.filter(r=>!heads.includes(r))).slice(0,3)
   const stripes=bands.map(r=>`<b class="${color(r.key)}" data-index="${list.indexOf(r)}"></b>`).join('')
   html+=`<button type="button" class="letterDate${size>1?' plural':''}${size>2?' crowded':''}" data-day="${iso}"
-     aria-label="${label}"${current===iso?' aria-current="date"':''} aria-controls="letterPop">
+     aria-label="${label}"${marker} aria-controls="letterPop">
     <span class="bands" aria-hidden="true">${stripes}</span><span class="num">${n}</span>
     ${size>2&&!mini?`<span class="multiplicity">${size}</span>`:''}</button>`
  }
  return `<div class="dateGrid">${html}</div>`
+}
+
+function monthRecords(m,dates,current){
+ const key=monthKey(m), records=dates.get(key)
+ if(!records?.length)return ''
+ return `<button type="button" class="monthRecords" data-date="${key}" aria-controls="letterPop"${current===key?' aria-current="date"':''}>Day unknown · ${many(records.length)}</button>`
 }
 
 function arrow(icon,code,delta,what,disabled=false){
@@ -163,23 +187,26 @@ function previews(popup,icon,load,usage){
  async function show(button,list,i,lock,focus=false){
   dismiss()
   if(!button.isConnected)return
-  const ticket=revision,iso=button.dataset.day
+  const ticket=revision,date=dateFor(button)
   trigger=button
   pinned=lock
   items=list
   position=(i+list.length)%list.length
   button.classList.add('viewing')
   const size=list.length
+  const pageLabel=date.length===10?'record on this day':'record in this group'
   const footer=size<2?'':`<div class="popFoot"><span>${many(size)}</span><div class="pageLetters">
-   ${arrow(icon,'poppage',-1,'letter on this day')}<span>${position+1} of ${size}</span>${arrow(icon,'poppage',1,'letter on this day')}</div></div>`
-  popup.innerHTML=`<div class="popHead"><time datetime="${iso}">${longDate(iso)}</time>
+   ${arrow(icon,'poppage',-1,pageLabel)}<span>${position+1} of ${size}</span>${arrow(icon,'poppage',1,pageLabel)}</div></div>`
+  const heading=date==='other'?'<span>Other dates</span>':
+   `<time datetime="${date}">${date.length===7?monthLabel(monthOf(date))+' · day unknown':longDate(date)}</time>`
+  popup.innerHTML=`<div class="popHead">${heading}
    <button type="button" aria-label="Close preview" class="closePop">${icon('close')}</button></div>
    <div class="popBody" aria-live="polite"><p class="popStatus">Loading preview…</p></div>${footer}`
   const box=popup.querySelector('.popBody')
   popup.hidden=false
   align()
   try{
-   const {html,onOpen}=await load(list[position],iso)
+   const {html,onOpen}=await load(list[position],date)
    if(ticket!==revision)return
    box.innerHTML=html
    const link=box.querySelector('.letterLink')
@@ -206,9 +233,9 @@ function previews(popup,icon,load,usage){
   align()
   if(focus)box.querySelector('a,button')?.focus({preventScroll:true})
  }
- function attach(el,days,currentNumber){
+ function attach(el,dates,currentNumber){
   function indexAt(b,e){
-   const list=days.get(b.dataset.day)
+   const list=dates.get(dateFor(b))
    if(list.length===1)return 0
    if(e.detail||e.type.startsWith('pointer')){
     for(const stripe of b.querySelectorAll('.bands b')){
@@ -219,13 +246,13 @@ function previews(popup,icon,load,usage){
    return Math.max(0,list.findIndex(r=>r.number===currentNumber))
   }
   el.addEventListener('pointerover',e=>{
-   const b=e.target.closest('[data-day]')
+   const b=e.target.closest(dateButton)
    if(!b||e.buttons||e.pointerType!=='mouse'||b.contains(e.relatedTarget))return
    clearTimeout(hoverTimer)
    if(trigger===b){clearTimeout(closeTimer);return}
    if(pinned)return
    // Keep the preview reachable when the pointer crosses a neighboring day.
-   const list=days.get(b.dataset.day)
+   const list=dates.get(dateFor(b))
    hoverTimer=setTimeout(()=>show(b,list,indexAt(b,e),false),100)
   })
   el.addEventListener('pointermove',e=>{
@@ -234,13 +261,13 @@ function previews(popup,icon,load,usage){
    if(i!==position)show(trigger,items,i,false)
   })
   el.addEventListener('pointerout',e=>{
-   const b=e.target.closest('[data-day]')
+   const b=e.target.closest(dateButton)
    if(!b||b.contains(e.relatedTarget))return
    clearTimeout(hoverTimer)
    if(b===trigger)later()
   })
   el.addEventListener('click',e=>{
-   const b=e.target.closest('[data-day]')
+   const b=e.target.closest(dateButton)
    if(!b||e.defaultPrevented)return
    const i=indexAt(b,e)
    if(trigger===b&&position===i){
@@ -254,7 +281,7 @@ function previews(popup,icon,load,usage){
      return
     }
    }
-   show(b,days.get(b.dataset.day),i,true,!e.detail)
+   show(b,dates.get(dateFor(b)),i,true,!e.detail)
   })
  }
  popup.addEventListener('pointerenter',()=>{clearTimeout(hoverTimer);clearTimeout(closeTimer)})
@@ -323,18 +350,24 @@ function timeline(root,{lo,hi,totals},keys){
 }
 
 function panorama(root,data,requested,preview,options){
- const {groups,labels,icon,esc,onFilter,onMonth,usage}=options
- const {lo,hi,days,months,totals,order}=data
+ const {groups,labels,filterChips,hasFilters,icon,esc,onFilter,onMonth,usage}=options
+ const {lo,hi,dates,months,totals,dated,other}=data
  const keys=Object.keys(groups)
  const tabs=['',...keys].map(k=>{
   const active=k?data.keys.includes(k)&&data.keys.length<keys.length:data.keys.length===keys.length
   const label=k?`<span class="dot ${color(k)}"></span>${labels[k]}`:'All collections'
   return `<button data-filter="${esc(k)}" aria-pressed="${active}">${label}</button>`
  }).join('')
- const coverage=order.length?`${count(order.length)} dated ${order.length===1?'letter':'letters'} <b>·</b> ${year(lo)}${year(lo)===year(hi)?'':'–'+year(hi)}`:'No dated letters in this selection'
+ const coverage=dated?`${count(dated)} dated ${dated===1?'record':'records'} <b>·</b> ${year(lo)}${year(lo)===year(hi)?'':'–'+year(hi)}`:
+  other?'The matching records are listed under Other dates':'No records match these filters'
  root.innerHTML=`<div class="calBanner"><div class="calWrap">
-   <div class="calTitle"><h1 tabindex="-1">Letter calendar</h1><span class="coverage">${coverage}</span></div>
-   <div class="calActions" ${order.length?'':'hidden'}>
+   <div class="calHeading">
+    <div class="calTitle"><h1 tabindex="-1">Correspondence calendar</h1><span class="coverage">${coverage}</span></div>
+    ${hasFilters?`<div class="chips calendarFilters" role="group" aria-label="Active filters">${filterChips}
+     <button type="button" class="link clearCalendarFilters" data-act="clear-calendar-filters">Clear all filters</button>
+    </div>`:''}
+   </div>
+   <div class="calActions" ${dated?'':'hidden'}>
     <label class="dateJump">${icon('date')}<span>Jump to month</span>${icon('down')}
      <select aria-label="Jump to month"><option value="">Jump to month</option>
      ${months.map(m=>`<option value="${m}">${monthLabel(m)} · ${many(totals.get(m).count)}</option>`).join('')}</select>
@@ -343,15 +376,16 @@ function panorama(root,data,requested,preview,options){
    </div>
   </div></div>
   <nav class="ctabs" aria-label="Calendar collections"><div class="calWrap">${tabs}</div></nav>
-  <div class="calWrap calBody" ${order.length?'':'hidden'}>
-   <div class="months" role="region" aria-label="Scrollable letter calendar"><div class="monthsInner"></div></div>
+  <div class="calWrap calBody" ${dated?'':'hidden'}>
+   <div class="months" role="region" aria-label="Scrollable calendar"><div class="monthsInner"></div></div>
    <div class="rangeBox">
     <div class="chart" aria-hidden="true"></div><div class="thumb"></div><div class="axis" aria-hidden="true"></div>
     <input type="range" step="1" aria-label="Move through the calendar">
    </div>
-   <div class="calFoot"><span>Drag to browse months. Hover or tap a colored date to preview the letters.</span><button type="button" class="nextActive" disabled></button></div>
+   <div class="calFoot"><span>Drag to browse months. Hover or tap a colored date to preview its records.</span><button type="button" class="nextActive" disabled></button></div>
    <div class="visuallyQuiet" role="status"></div>
-  </div>`
+  </div>
+  ${other?`<div class="calWrap otherDateRecords"><button type="button" class="monthRecords" data-date="other" aria-controls="letterPop">Other dates · ${many(other)}</button></div>`:''}`
  const q=selector=>root.querySelector(selector)
  q('.ctabs').onclick=e=>{
   const b=e.target.closest('button')
@@ -361,7 +395,8 @@ function panorama(root,data,requested,preview,options){
   usage.action('full','collection-'+(key||'all'))
   onFilter(key)
  }
- if(!order.length)return
+ if(other)preview.attach(q('.otherDateRecords'),dates)
+ if(!dated)return
  const strip=q('.months'),rail=q('.monthsInner'),scrub=q('.rangeBox input'),select=q('.dateJump select')
  let first=requested?monthOf(requested):data.best
  let span=1,pitch=0,drag,frame
@@ -380,7 +415,8 @@ function panorama(root,data,requested,preview,options){
     el=document.createElement('section')
     el.className='monthSlot'
     el.innerHTML=`<div class="monthHeading"><h2>${monthNames[m%12]} <span>${year(m)}</span></h2>
-      <span>${many(totals.get(m)?.count||0)}</span></div>${grid(m,days,labels)}`
+      <span>${many(totals.get(m)?.count||0)}</span></div>${grid(m,dates,labels)}
+      <div class="monthExtras">${monthRecords(m,dates)}</div>`
     if(previous)previous.after(el)
     else rail.prepend(el)
     slots.set(m,el)
@@ -396,7 +432,7 @@ function panorama(root,data,requested,preview,options){
   jump.disabled=months.some(m=>m>=first&&m<=end)
   if(!jump.disabled){
    const target=months.find(m=>m>end)??hi
-   jump.innerHTML='Next letters · '+monthLabel(target)+' '+icon('next')
+   jump.innerHTML='Next records · '+monthLabel(target)+' '+icon('next')
    jump.onclick=()=>seek(target)
   }
   scrub.value=first
@@ -463,7 +499,7 @@ function panorama(root,data,requested,preview,options){
   }
   drag=null
  }
- preview.attach(strip,days)
+ preview.attach(strip,dates)
  for(const b of root.querySelectorAll('[data-step]'))b.onclick=()=>seek(first+Number(b.dataset.step),true)
  select.onchange=()=>{if(select.value)seek(Number(select.value))}
  scrub.oninput=()=>seek(Number(scrub.value))
@@ -497,14 +533,16 @@ export function createCalendar(index,options){
   dispose=null
   root.replaceChildren()
  }
- function open(keys,month,allowed){
+ function open(keys,month,allowed,{filterChips='',hasFilters=Boolean(filterChips)}={}){
   close()
-  dispose=panorama(root,selection(keys,allowed),month,preview,{...options,labels,usage})
+  dispose=panorama(root,selection(keys,allowed),month,preview,{...options,labels,usage,filterChips,hasFilters})
  }
- function mini(el,record,keys,allowed){
-  const {days,lo,hi}=selection(keys,allowed)
-  if(!days.get(record.sort)?.some(r=>r.number===record.number)){el.remove();return}
-  let current=monthOf(record.sort)
+ function mini(el,number,date,keys,allowed){
+  const data=selection(keys,allowed)
+  let current=monthOf(date)
+  // The reader's date can fall outside the current calendar selection.
+  const lo=Math.min(current,data.lo??current),hi=Math.max(current,data.hi??current)
+  const {dates}=data
   function move(delta){
    preview.dismiss()
    const target=clamp(current+delta,lo,hi)
@@ -515,7 +553,7 @@ export function createCalendar(index,options){
    el.innerHTML=`<div class="miniHead">
     ${arrow(icon,'mstep',-1,'month',current===lo)}
     <button type="button" data-expand aria-label="Open full calendar at ${month}">${month}${icon('open')}</button>
-    ${arrow(icon,'mstep',1,'month',current===hi)}</div>${grid(current,days,labels,record.sort)}`
+    ${arrow(icon,'mstep',1,'month',current===hi)}</div>${grid(current,dates,labels,date)}${monthRecords(current,dates,date)}`
    if(focus)(el.querySelector('[data-mstep="'+delta+'"]:enabled')||el.querySelector('[data-expand]')).focus({preventScroll:true})
   }
   el.onclick=e=>{
@@ -532,7 +570,7 @@ export function createCalendar(index,options){
    e.stopPropagation()
    move(e.key==='ArrowLeft'?-1:1)
   }
-  preview.attach(el,days,record.number)
+  preview.attach(el,dates,number)
   move(0)
  }
  return {open,close,mini,screen:usage.screen,dismiss:preview.dismiss,order:(keys,allowed)=>selection(keys,allowed).order}
