@@ -15,6 +15,7 @@ from correspondence.execution import InterruptedRequest, uncheckpointed_attempts
 from correspondence.review import current_records
 from correspondence.storage import Store, read_json
 from scripts.cmu_collections import COLLECTIONS, DUPLICATE_SOURCE_NODES, catalogue_dates, source_manifest
+from scripts.cmu_duplicates import duplicate_groups, duplicate_targets
 
 
 BATCH = 'Diplodocus and Earl Douglass'
@@ -56,20 +57,26 @@ def reading_guide(item):
     return 'letter'
 
 
-def pending_items(items, records, nodes=(), awaiting_outcome=(), *, batch=BATCH):
+def pending_items(items, records, nodes=(), awaiting_outcome=(), *, batch=BATCH, duplicates=None):
     by_id = {record['letter_id']: record for record in records
              if record['active'] and record['hints']['folder'] == batch}
+    duplicates = duplicates or {}
+    excluded = DUPLICATE_SOURCE_NODES | duplicate_targets(duplicates).keys()
+    item_ids = {str(item['node']): item.get('catalogue_id') for item in items}
     counts = Counter()
     queue = []
     for item in items:
         node = str(item['node'])
-        if node in DUPLICATE_SOURCE_NODES:
+        if node in excluded:
             continue
         if nodes and node not in nodes:
             continue
         identifier = item.get('catalogue_id')
         record = by_id.get(identifier)
         status = record['execution'] if record else 'not inventoried'
+        if record and (donor := duplicates.get(node, {}).get('reading')):
+            if by_id.get(item_ids[donor['node']], {}).get('execution') == 'complete':
+                status = 'complete'
         if identifier in awaiting_outcome and status not in ('complete', 'interrupted', 'not inventoried'):
             status = 'awaiting outcome'
         counts[status] += 1
@@ -80,14 +87,14 @@ def pending_items(items, records, nodes=(), awaiting_outcome=(), *, batch=BATCH)
     return sorted(queue, key=lambda item: (*date_key(item['date']), item['node'].zfill(10))), counts
 
 
-def snapshot(store, items, nodes, *, batch=BATCH):
+def snapshot(store, items, nodes, *, batch=BATCH, duplicates=None):
     inventory = store.latest('inventory')
     if not inventory:
         raise ValueError('The active CMU inventory is unavailable.')
     records = current_records(store, inventory)
     pending = uncheckpointed_attempts(store.events())
     awaiting_outcome = {lid for lid, attempts in pending.items() if not (attempts[-1][1] or {}).get('response')}
-    return pending_items(items, records, nodes, awaiting_outcome, batch=batch)
+    return pending_items(items, records, nodes, awaiting_outcome, batch=batch, duplicates=duplicates)
 
 
 def print_counts(counts):
@@ -114,8 +121,9 @@ def main():
     if not manifest:
         raise ValueError('The CMU source manifest is unavailable.')
     items = [item for item in manifest['items'] if not args.collection or item['collection'] == args.collection]
+    duplicates = duplicate_groups(Path('local'), items) if args.collection == 'carnegie' else {}
     store = Store('local/full-collection')
-    queue, counts = snapshot(store, items, args.archive_item, batch=batch)
+    queue, counts = snapshot(store, items, args.archive_item, batch=batch, duplicates=duplicates)
     print_counts(counts)
     chosen = queue[:args.limit] if args.limit else queue
     retry_ids = {item['letter_id'] for item in chosen if item['node'] == args.retry_interrupted_item}
@@ -170,7 +178,7 @@ def main():
               f"-RetryInterruptedItem {item['node']}", file=sys.stderr)
         return 1
     finally:
-        print_counts(snapshot(store, items, args.archive_item, batch=batch)[1])
+        print_counts(snapshot(store, items, args.archive_item, batch=batch, duplicates=duplicates)[1])
 
 
 if __name__ == '__main__':

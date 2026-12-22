@@ -662,7 +662,7 @@ async function loadId(id){
  const route=await CMUArchive.locate(id)
  if(!route)return null
  const [r]=await loadRows([route[0]])
- if(r.id!==id)throw new Error('Record lookup mismatch')
+ if(r.id!==id&&(await CMUArchive.directory()).aliases?.[id]!==r.id)throw new Error('Record lookup mismatch')
  return r
 }
 const stories=paths.filter(st=>counts.stories[st[0]]?.length)
@@ -1275,7 +1275,7 @@ function tips(){
 }
 const cache=new Map()
 function sourceLinks(r,a){
- const links=[[a.url||r.item.source_url,'Source record'],[a.persistent_url,'Persistent link'],[a.rights_url,'Reuse terms'],...(a.alternate_sources||[]).map(x=>[x.url,'Additional source'])]
+ const links=[[a.url||r.item.source_url,'Source record'],[a.persistent_url,'Persistent link'],[a.rights_url,'Reuse terms'],...(a.alternate_sources||[]).map(x=>[x.url,x.url===a.transcription_source?'Transcription source':'Additional source'])]
  return links.filter(([url])=>safeURL(url)).map(([url,label])=>ext(safeURL(url),label)).join(' ')
 }
 function citationFor(r){
@@ -1652,11 +1652,12 @@ async function startReader(id,push=true,restore=0,calendarSource,direction){
  }finally{clearTimeout(indicator)}
  if(ticket!==openVersion)return
  $('#readerMessage').textContent=''
- if(push)visit(pageURL(id),false,{archiveScroll,calendarHighlight:history.state?.calendarHighlight})
+ if(push)visit(pageURL(r.id),false,{archiveScroll,calendarHighlight:history.state?.calendarHighlight})
+ else if(id!==r.id)visit(pageURL(r.id),true,history.state)
  contextRows=context
  opened=toPublication(d)
  readerOn=true
- Object.assign(V,{key:id,idx:0,pane:'both',query:'',match:0,zoom:{},translated:false})
+ Object.assign(V,{key:r.id,idx:0,pane:'both',query:'',match:0,zoom:{},translated:false})
  document.body.classList.add('hasReader');$('#explorer').hidden=true
  G.hidden=false;G.dataset.pane='both'
  document.title=plainName(record())+' · '+fmt(record())+' · Correspondence'

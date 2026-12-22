@@ -70,6 +70,8 @@ if __name__ == '__main__':
     routes = {identifier: route for name in directory['route'].values()
               for identifier, route in local_json(archive, name).items()}
     assert len(routes) == len(rows) and all(routes[row['id']][0] == n for n, row in enumerate(rows))
+    aliases = directory.get('aliases', {})
+    assert aliases.keys().isdisjoint(routes) and set(aliases.values()) <= routes.keys()
     assert sum(row['has_text'] for row in rows) == manifest['counts']['transcribed']
     filters = local_json(archive, directory['filters'])
     assert all(sorted(order) == list(range(len(rows))) for order in filters['orders'].values())
@@ -94,13 +96,15 @@ if __name__ == '__main__':
     expected_rows = Counter(diplodocus=594, douglass=548)
     expected_pages = Counter(diplodocus=908, douglass=1308)
     plan = json.loads((WORK / 'batch-website-upload.json').read_bytes())
+    assert aliases == plan.get('aliases', {})
     source_only = set(plan.get('source_links_only', ()))
     additional_sources = {}
     for key in manifest['collections'].keys() - set(LEGACY_COLLECTIONS):
         sources = json.loads(source_manifest(key, WORK.parent).read_bytes())
         assert sources['inventory_complete'], key
         for record in sources['items']:
-            if record['collection'] == key and str(record['node']) not in DUPLICATE_SOURCE_NODES:
+            if (record['collection'] == key and str(record['node']) not in DUPLICATE_SOURCE_NODES
+                    and record['catalogue_id'] not in aliases):
                 node = str(record['node'])
                 additional_sources[(key, int(node) if node.isdecimal() else node)] = record
                 expected_rows[key] += 1
@@ -215,7 +219,7 @@ if __name__ == '__main__':
             layout[filename] = sha256(payload).hexdigest()
     (WORK / 'source' / 'live-catalogue-verified.json').write_bytes(online.content)
     archive_baseline.write_text(json.dumps(dict(
-        files=sorted(archive_files), scans=scans, ids=[row['id'] for row in rows], layout=layout,
+        files=sorted(archive_files), scans=scans, ids=[row['id'] for row in rows], layout=layout, aliases=aliases,
         collections=list(manifest['collections']),
         transcribed_ids=[row['id'] for row in rows if row['has_text']],
         manifest_sha256=sha256(live_manifest.content).hexdigest())), encoding='utf-8')

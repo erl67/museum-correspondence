@@ -70,6 +70,10 @@ choices. Regular release preparation adds a reconciled collection with `-Include
 and uses its prepared source inventory to check expected pages. The scan-only release uses the
 verified public baseline and the Carnegie scan receipts. The intake guide records the source
 rights, approved POWER Library scans and corrected Loeb attribution.
+Record reviewed matches of complete scan sequences in the local
+[Carnegie duplicate decisions](cmu/andrew-carnegie.md#consolidating-complete-copies).
+The publisher uses these decisions for the public listing, earlier Explorer links and any
+selected alternate reading. The queue uses the same decisions to avoid transcribing both copies.
 
 ### Public website mirror — 2026-12-17
 

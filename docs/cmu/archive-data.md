@@ -155,7 +155,9 @@ Prepare fresh data after changing the profiles or matching rules.
 - The publisher compares file names with the previous verified release and
   transfers new data before switching the manifest. The verified baseline
   includes published IDs, reading coverage, file inventory, layout hashes
-  and scan revisions. `-Verify` checks a completed transfer and can finish
+  and scan revisions. The directory also resolves saved links to
+  [consolidated Carnegie copies](andrew-carnegie.md#consolidating-complete-copies).
+  `-Verify` checks a completed transfer and can finish
   recording the baseline after an interruption.
 - [cmu_cleanup.py](../../scripts/cmu_cleanup.py) records superseded files in
   `local/cmu-diplodocus-douglass/source/retired-archive-data.json`. A later

@@ -110,11 +110,14 @@ def node_executable():
     raise ValueError('Install Node.js or add node to PATH to prepare a correspondence release.')
 
 
-def publish_data(root, collections, rows, documents):
+def publish_data(root, collections, rows, documents, *, aliases=None):
     if len(rows) != len(documents) or len({row['id'] for row in rows}) != len(rows):
         raise ValueError('Duplicate or missing public record')
     if any(not re.fullmatch(r'ltr_[a-f0-9]{32}', row['id']) for row in rows):
         raise ValueError('Invalid archival ID')
+    if aliases and (aliases.keys() & documents.keys() or not set(aliases.values()) <= documents.keys()
+                    or any(not re.fullmatch(r'ltr_[a-f0-9]{32}', identifier) for identifier in aliases)):
+        raise ValueError('Invalid duplicate record routes')
     node = node_executable()
     locations = pack_records(root, documents)
     terms = defaultdict(lambda: defaultdict(list))
@@ -143,6 +146,8 @@ def publish_data(root, collections, rows, documents):
     directory = dict(size=PAGE, browse=[asset(root, 'browse', rows[i:i+PAGE]) for i in range(0, len(rows), PAGE)],
                      route=parts('route', routes), terms=parts('terms', terms), match=parts('match', matches),
                      scopes=SCOPES, filters=asset(root, 'filters', data['filters']))
+    if aliases:
+        directory['aliases'] = dict(sorted(aliases.items()))
     first = {}
     for key in ['', *collections]:
         chosen = [n for n in order if not key or rows[n]['collection'] == key]

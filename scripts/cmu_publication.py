@@ -71,7 +71,7 @@ def recorded_languages(letter):
     return []
 
 
-def build(root: Path, folder, links, unresolved, *, existing=None):
+def build(root: Path, folder, links, unresolved, *, existing=None, aliases=None):
     lists = defaultdict(list)
     previous, documents = existing or ([], {})
     by_letter, references = defaultdict(list), defaultdict(list)
@@ -107,4 +107,4 @@ def build(root: Path, folder, links, unresolved, *, existing=None):
     rows = [*previous, *(row for key in sorted(lists) for row in lists[key])]
     keys = {row['collection'] for row in rows}
     labels = {key: config['label'] for key, config in COLLECTIONS.items() if key in keys}
-    return publish_data(root, labels, rows, documents)
+    return publish_data(root, labels, rows, documents, aliases=aliases)

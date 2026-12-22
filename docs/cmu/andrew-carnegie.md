@@ -34,8 +34,8 @@ individual pages provide the evidence for document boundaries. A shared title or
 suggests a connection for review. Keep rights statements and flag any source restriction for
 resolution before release.
 
-The release and transcription queue use the CMU entries for these letters. The POWER Library
-copies match every page in order. Both source records and scan sets remain in the intake.
+The first three duplicate decisions kept the CMU entries below. The POWER Library copies
+match every page in order. Both source records and scan sets remain in the intake.
 
 | Letter | CMU item | Excluded POWER Library copy | Matching pages |
 | --- | --- | --- | --- |
@@ -43,8 +43,28 @@ copies match every page in order. Both source records and scan sets remain in th
 | Clark to Carnegie, 29 November 1896 | 84918 | `3NF92TBJy4dsXasYYnsg4F8uSmt` | 4 |
 | Lambie to Carnegie, 4 December 1889 | 85806 | `3NF8eaT6IigQDfDkNfwRo7vrtSg` | 1 |
 
-The two Lambie scans show the same page. Prepare a full release to remove the already
-published POWER Library entry from Explorer. Both saved transcriptions remain in the store.
+## Consolidating complete copies
+
+Record reviewed complete matches in `local/cmu-andrew-carnegie/public-duplicates.json`.
+Each decision identifies a retained source and records the ordered page checksums for all
+matching copies. Keep the decision file alongside the source manifests and the working store.
+Changed page receipts require a fresh comparison. The batch queue skips the duplicate entries
+and can reuse a selected saved reading of the same complete sequence.
+
+Explorer lists the retained scan sequence and links to the duplicate catalogue records under
+**Additional source**. An earlier Explorer link to a consolidated copy opens the retained entry.
+When another copy has the stronger transcription, the release pairs that saved reading with the
+retained scans by page position and links to its **Transcription source**. Its original result
+and review history stay associated with the source record in the working store. An editorial
+summary can draw on multiple saved readings. If the supporting reading or summary changes, a later
+release uses the current selected reading's summary until staff revisit the editorial combination.
+
+Consolidate each complete scan sequence independently. A different draft, signed version,
+annotated copy, enclosure or partial scan sequence can carry its own record and citation.
+Use `Publish-CmuBatch.ps1 -PrepareSnapshot` to stage a duplicate decision against a fixed reading
+export and review the result before publication. A selected alternate transcription is tied to
+its saved content. If that reading changes, confirm the new selection in the decision file
+before preparing another release.
 
 The telegram to S. H. Church dated 14 April 1911 has a POWER Library Date field of `1011-04-14`.
 The catalogue title and the telegram's receipt stamp give 1911. The item-specific correction in

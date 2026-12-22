@@ -40,6 +40,17 @@ class CmuQueueTests(Workspace):
         self.assertEqual([row['date'] for row in queue], ['13 April 1911', '14 April 1911'])
         self.assertEqual(item['metadata']['Date'], ['14 April 1011'])
 
+    def test_cmu_queue_reuses_the_selected_reading_of_a_complete_duplicate(self):
+        batch = 'Andrew Carnegie'
+        items = [dict(node=node, catalogue_id=f'ltr_{node}', title='Fixture', pages=[1], metadata={})
+                 for node in ('keep','copy','separate')]
+        records = [dict(letter_id=item['catalogue_id'], active=True, hints={'folder':batch}, execution=status)
+                   for item,status in zip(items, ('unprocessed','complete','unprocessed'), strict=True)]
+        groups = {'keep': {'pages': {'keep':['aaa'],'copy':['bbb']}, 'reading': {'node':'copy'}}}
+        queue, counts = pending_items(items, records, batch=batch, duplicates=groups)
+        self.assertEqual([entry['node'] for entry in queue], ['separate'])
+        self.assertEqual(dict(counts), {'complete':1,'unprocessed':1})
+
     def test_fitting_preserves_full_resolution_when_only_the_page_count_is_over_limit(self):
         self.setup_letter()
         config, request = fit_request(self.inventory, self.letter, replace(self.config, max_pages=1))

@@ -95,7 +95,7 @@ def reader_index(text, collection_keys=LEGACY_COLLECTIONS, in_progress=()):
     if count != 1:
         raise ValueError('The website reader must load the shared analytics script exactly once.')
     text = replace_once(text, '<script src="./reader.js?',
-                        '<script src="../archive-data.js?v=9" defer></script>\n  <script src="./reader.js?archive=2&amp;')
+                        '<script src="../archive-data.js?v=12" defer></script>\n  <script src="./reader.js?archive=2&amp;')
     return replace_once(text, '<link rel="stylesheet" href="../../assets/birds.css">',
                         '<link rel="apple-touch-icon" href="../touch-icon.png?v=2" sizes="180x180">\n'
                         '  <link rel="stylesheet" href="../../assets/birds.css">\n'

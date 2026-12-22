@@ -38,7 +38,7 @@ fixtures, not verified reference transcriptions, and do not establish confirmed 
 | Task | Guide |
 | --- | --- |
 | Transcribe CMU archive material or inspect its Gemini prompt | [CMU archive transcription guide](docs/cmu/README.md) |
-| Check Andrew Carnegie catalogue coverage and local staging | [Andrew Carnegie intake](docs/cmu/andrew-carnegie.md) |
+| Check Andrew Carnegie catalogue coverage, staging and duplicate decisions | [Andrew Carnegie intake](docs/cmu/andrew-carnegie.md) |
 | Maintain the Correspondence Explorer and Page Pairs reader | [Reader layout handoff](docs/cmu/reader-layout.md) |
 | Prepare and publish the latest saved CMU transcriptions | [CMU publication workflow](docs/outputs.md#correspondence-explorer) |
 | Add a newly scanned correspondent folder | [Add a batch to the existing collection](docs/drive-transcription.md#add-a-new-folder-to-the-existing-collection) |

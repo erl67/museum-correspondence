@@ -27,6 +27,7 @@ class ArchiveReleaseTests(unittest.TestCase):
 
         root = Path(self.enterContext(TemporaryDirectory()))
         self.release.SITE = root
+        self.release.WORK = root / 'batch'
         self.release.UPLOAD_PLAN = root / 'upload.json'
         self.release.ARCHIVE_BASELINE = root / 'verified.json'
         self.release.WORKING_EXPORT = root / 'viewer.json'
@@ -80,6 +81,52 @@ class ArchiveReleaseTests(unittest.TestCase):
         self.assertIn('Theodore Roosevelt', citation['field_evidence'])
         self.assertEqual(citation['source_metadata'], item['metadata'])
         self.assertEqual(citation['rights'], 'In Copyright')
+
+    def test_transcription_from_duplicate_keeps_the_retained_scan_and_source_evidence(self):
+        donor = dict(collection='carnegie', catalogue_id='donor', node='copy', catalogue_url='https://example.test/copy',
+                     pages=[dict(position=1, sha256='digest', bytes=12, drive_relative_path='Andrew Carnegie/copy.jpg')])
+        text = dict(letter_id='donor', execution='complete', transcribed_at='2026-12-21T00:00:00Z',
+                    transcription_review='approved', pages=[dict(image_id='original', text='The letter.')],
+                    scans=[dict(image_id='original', order=1, sha256='digest', path='Andrew Carnegie/copy.jpg',
+                                size=12, status='ready')], notes=[], translations=[],
+                    metadata={'sender': {'evidence':[{'image_id':'original','quote':'The letter.'}]}},
+                    catalogue_names={}, catalogue_date=None, summary='Saved summary')
+        keeper = dict(letter_id='keeper', scans=[dict(image_id='retained')], execution='Scans available')
+        summary = dict(text='Fuller summary', basis={'copy':self.release.summary_digest(text)})
+        group = dict(reading={'node':'copy','digest':self.release.reading_digest(text)}, summary=summary)
+        citation = {}
+
+        row, transfer = self.release.duplicate_reading(group, keeper, citation, {'copy':donor}, {'donor':text}, set())
+
+        self.assertEqual(row['letter_id'], 'keeper')
+        self.assertEqual(row['scans'], keeper['scans'])
+        self.assertEqual(row['pages'], [dict(image_id='retained', text='The letter.')])
+        self.assertEqual(row['metadata']['sender']['evidence'][0]['image_id'], 'retained')
+        self.assertEqual(row['summary'], 'Fuller summary')
+        self.assertEqual(row['transcription_review'], 'unreviewed')
+        self.assertEqual(transfer, ('donor', {'original':'retained'}))
+        self.assertEqual(citation['transcription_source'], donor['catalogue_url'])
+        self.assertEqual(text['pages'][0]['image_id'], 'original')
+
+        text['summary'] = 'Updated saved summary'
+        row, _ = self.release.duplicate_reading(group, keeper, citation, {'copy':donor}, {'donor':text}, set())
+        self.assertEqual(row['summary'], 'Updated saved summary')
+        with self.assertRaisesRegex(ValueError, 'transcription changed or is unavailable'):
+            self.release.duplicate_reading(group, keeper, citation, {'copy':donor}, {'donor':text}, {'copy'})
+
+    def test_duplicate_decisions_require_the_checked_complete_page_sequences(self):
+        folder = self.release.WORK.parent / 'cmu-andrew-carnegie'
+        folder.mkdir()
+        decision = folder / 'public-duplicates.json'
+        items = [dict(node=node, collection='carnegie', pages=[dict(sha256=digest, position=1)])
+                 for node, digest in [('keep','aaa'),('copy','bbb')]]
+        decision.write_text(json.dumps(dict(version=1, groups=[dict(keep='keep', pages={'keep':['aaa'],'copy':['bbb']})])),
+                            encoding='utf-8')
+        groups = self.release.duplicate_groups(self.release.WORK.parent, items)
+        self.assertEqual(self.release.duplicate_targets(groups), {'copy':'keep'})
+        items[1]['pages'].append(dict(sha256='ccc', position=2))
+        with self.assertRaisesRegex(ValueError, 'Page receipts changed'):
+            self.release.duplicate_groups(self.release.WORK.parent, items)
 
     def test_current_layout_replaces_the_saved_layout_in_a_regular_release(self):
         self.check_current_layout(snapshot=False)

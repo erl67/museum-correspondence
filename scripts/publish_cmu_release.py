@@ -24,7 +24,9 @@ from scripts.cmu_collections import (COLLECTIONS, DUPLICATE_SOURCE_NODES, LEGACY
                                      catalogue_dates, source_manifest)
 from scripts.cmu_publication import build as build_archive
 from scripts.cmu_publication import verify_staged_export
-from scripts.cmu_data import ASSET, load_records
+from scripts.cmu_data import ASSET, checked, load_records
+from scripts.cmu_duplicates import (decision_digest, duplicate_groups, duplicate_targets, project_reading,
+                                    reading_digest, remap_images, summary_digest)
 from scripts.cmu_cleanup import maintain
 from scripts.cmu_reader import DIRECTORY, LETTERS, homepage_entry, reader_analytics, reader_index, reader_script
 
@@ -247,8 +249,13 @@ def prepare_scans(reader, keys):
     if not keys or set(keys) & baseline['collections'].keys():
         raise ValueError('A scan-only addition requires a collection outside the published archive.')
     atomic_bytes(PINNED_ARCHIVE_MANIFEST, payload)
-    archives = [item for item in supplemental_records(keys) if str(item['node']) not in DUPLICATE_SOURCE_NODES]
-    restricted = source_links_only(archives)
+    intake = list(supplemental_records(keys))
+    groups = duplicate_groups(WORK.parent, intake) if 'carnegie' in keys else {}
+    retired = duplicate_targets(groups)
+    excluded = DUPLICATE_SOURCE_NODES | retired.keys()
+    sources = {str(item['node']): item for item in intake}
+    archives = [item for item in intake if str(item['node']) not in excluded]
+    restricted = source_links_only(intake) - excluded
     inventory = Store(WORK.parent / 'full-collection').latest('inventory')
     identifiers = read(WORK / 'public-catalogue-ids.json')
     rows, media, used = [], [], set(previous['ids'])
@@ -260,6 +267,8 @@ def prepare_scans(reader, keys):
         identifiers[node] = identifier
         used.add(identifier)
         entry, citation = archive_entry(archive, identifier, {})
+        if node in groups:
+            add_duplicate_sources(citation, groups[node], sources)
         if node in restricted:
             citation.update(source_scan_pages=len(archive_pages(archive)), scan_access='source')
         else:
@@ -293,7 +302,9 @@ def prepare_scans(reader, keys):
     existing = load_records(SITE / SUBPAGE, baseline)
     restricted.update(str(row['node']) for row in existing[0]
                       if existing[1][row['id']]['letter']['archive_source'].get('scan_access') == 'source')
-    combined, files = build_archive(SITE / SUBPAGE, {'letters': rows}, [], [], existing=existing)
+    aliases = checked(SITE / SUBPAGE, baseline['directory']).get('aliases', {})
+    aliases.update({sources[node]['catalogue_id']: sources[keep]['catalogue_id'] for node, keep in retired.items()})
+    combined, files = build_archive(SITE / SUBPAGE, {'letters': rows}, [], [], existing=existing, aliases=aliases)
     archive_files = [f'{SUBPAGE}/{name}' for name in sorted(files - set(previous['files']))]
     collection_keys = tuple(combined['collections'])
     stage_layout(reader, SITE, collection_keys, keys)
@@ -304,9 +315,82 @@ def prepare_scans(reader, keys):
         source_manifests={key: sha256(source_manifest(key, WORK.parent).read_bytes()).hexdigest() for key in keys},
         archive_baseline_sha256=digest, collections=list(collection_keys),
         records=combined['records'], scans=combined['pages'], source_links_only=sorted(restricted),
+        duplicate_decisions=decision_digest(WORK.parent) if 'carnegie' in keys else None,
+        aliases=aliases,
         files_sha256={name: sha256((SITE / name).read_bytes()).hexdigest() for name in staged}))
     json_write(WORK / 'public-catalogue-ids.json', identifiers)
     print(f'Prepared {len(rows):,} catalogue rows, {len(media):,} JPEGs, and {len(restricted):,} records with source scan links.')
+
+
+def add_duplicate_sources(citation, group, sources):
+    alternates = citation.setdefault('alternate_sources', [])
+    used = {citation['url'], *(item['url'] for item in alternates)}
+    for node, pages in group['pages'].items():
+        if node == group['keep']:
+            continue
+        source = sources[node]
+        candidates = [dict(url=source['catalogue_url'], title=source['title'],
+                           metadata=source.get('powerlibrary_metadata') or source['metadata'],
+                           primary_page_positions=list(range(1, len(pages) + 1)))]
+        candidates.extend({key: item[key] for key in ('url', 'title', 'metadata', 'primary_page_positions')}
+                          for item in source.get('alternate_sources', ()))
+        for item in candidates:
+            if item['url'] not in used:
+                alternates.append(item)
+                used.add(item['url'])
+
+
+def duplicate_reading(group, row, citation, sources, records, blocked):
+    """Use the selected reading and summary with the retained scan sequence."""
+    donor = group.get('reading')
+    transfer = None
+    if donor:
+        source = sources[donor['node']]
+        identifier = source['catalogue_id']
+        reading = records.get(identifier, {})
+        if (donor['node'] in blocked or reading.get('execution') != 'complete'
+                or reading_digest(reading) != donor['digest']):
+            raise ValueError(f"Selected Carnegie transcription changed or is unavailable for {donor['node']}")
+        check_snapshot_scans(source, reading)
+        row, images = project_reading(row, reading)
+        transfer = identifier, images
+        citation['transcription_source'] = source['catalogue_url']
+    summary = group.get('summary')
+    if summary and all(node not in blocked and summary_digest(records.get(sources[node]['catalogue_id'], {})) == digest
+                       for node, digest in summary['basis'].items()):
+        row['summary'] = summary['text']
+    return row, transfer
+
+
+def public_connections(export, public_ids, include_text, aliases, transfers):
+    confirmed, references = {}, []
+    for link in export.get('links', []):
+        if link['status'] != 'confirmed':
+            continue
+        source, target = link['from_letter'], link['to_letter']
+        first, second = aliases.get(source, source), aliases.get(target, target)
+        if first == second or not {first, second} <= public_ids:
+            continue
+        key = first, second, link['relation']
+        if key in confirmed and (source, target) != (first, second):
+            continue
+        evidence = link.get('evidence', [])
+        if first in transfers and source == transfers[first][0]:
+            evidence = remap_images(evidence, transfers[first][1])
+        elif source != first or first not in include_text or first in transfers:
+            evidence = []
+        confirmed[key] = dict(link, from_letter=first, to_letter=second, evidence=evidence)
+    for reference in export.get('unresolved', []):
+        source = reference['from_letter']
+        first = aliases.get(source, source)
+        if first not in include_text or reference['reference']['certainty'] != 'explicit':
+            continue
+        if first in transfers and source == transfers[first][0]:
+            detail = remap_images(reference['reference'], transfers[first][1])
+            references.append(dict(reference, from_letter=first, reference=detail))
+        elif source == first and first not in transfers:
+            references.append(reference)
+    return list(confirmed.values()), references
 
 
 def prepare(reader, *, require_all_pages=False, snapshot=False, include_collections=()):
@@ -338,21 +422,32 @@ def prepare(reader, *, require_all_pages=False, snapshot=False, include_collecti
     if len(archives) != 1142 or any(not item.get('source_archive_id') or item.get('inventory_error') for item in archives):
         raise ValueError('Both archive inventories must be reconciled before the bulk catalogue release')
     supplemental = list(supplemental_records(collection_keys))
+    groups = duplicate_groups(WORK.parent, supplemental) if 'carnegie' in collection_keys else {}
+    retired = duplicate_targets(groups)
+    excluded = DUPLICATE_SOURCE_NODES | retired.keys()
+    sources = {str(item['node']): item for item in supplemental}
+    aliases = {sources[node]['catalogue_id']: sources[keep]['catalogue_id'] for node, keep in retired.items()}
+    if any(aliases.get(old) != aliases.get(keep, keep) for old, keep in previous_archive.get('aliases', {}).items()):
+        raise ValueError('A published duplicate decision is missing. Restore the Carnegie duplicate decisions.')
     duplicate_scan_paths = {relative_page_path(item, page) for item in supplemental
-                            if str(item['node']) in DUPLICATE_SOURCE_NODES for page in archive_pages(item)}
-    supplemental = [item for item in supplemental if str(item['node']) not in DUPLICATE_SOURCE_NODES]
-    archives.extend(supplemental)
-    restricted = source_links_only(archives)
+                            if str(item['node']) in excluded for page in archive_pages(item)}
+    blocked = source_links_only([*archives, *supplemental])
     if snapshot:
         released_ids = set(previous_archive['ids'])
         # A reading snapshot retains the live scan coverage. A regular release can add media.
-        restricted.update(str(item['node']) for item in supplemental
-                          if issued_ids.get(item['node']) in released_ids
-                          and not any(relative_page_path(item, page) in old_scans
-                                      for page in archive_pages(item)))
+        blocked.update(str(item['node']) for item in supplemental
+                       if item['catalogue_id'] in released_ids
+                       and not any(relative_page_path(item, page) in old_scans for page in archive_pages(item)))
+    restricted = blocked - excluded
+    if any(keep in restricted and any(relative_page_path(sources[node], page) in old_scans
+                                      for node in group['pages'] for page in sources[node]['pages'])
+           for keep, group in groups.items()):
+        raise ValueError('Consolidation would replace hosted scans with source links')
+    archives.extend(item for item in supplemental if str(item['node']) not in excluded)
     expected_pages = sum(len(archive['pages']) for archive in archives if str(archive['node']) not in restricted)
     if any(not item.get('source_archive_id') or item.get('inventory_error') for item in archives):
         raise ValueError('Resolve source identity and manifest errors before preparing the archive release')
+    transfers = {}
     for archive in archives:
         if snapshot:
             identifier = issued_ids.get(archive['node'])
@@ -372,17 +467,26 @@ def prepare(reader, *, require_all_pages=False, snapshot=False, include_collecti
         row, citation = archive_entry(archive, identifier, copy_evidence)
         citations[identifier] = citation
         current = records.get(identifier, {})
-        if str(archive['node']) in restricted:
+        node = str(archive['node'])
+        group = groups.get(node)
+        if group:
+            add_duplicate_sources(citation, group, sources)
+        if node in restricted:
             citation.update(source_scan_pages=len(archive_pages(archive)), scan_access='source')
         elif current.get('execution') == 'complete':
-            include_text.add(identifier)
             row = deepcopy(current)
-            if corrected_date := catalogue_dates(archive)[1]:
-                row['hints']['date'] = corrected_date
         else:
             row['scans'] = deepcopy(current['scans']) if snapshot and current else untranscribed_scans(archive, inventory)
             if row['scans']:
                 row['execution'] = 'Scans available'
+        if group and node not in restricted:
+            row, transfer = duplicate_reading(group, row, citation, sources, records, blocked)
+            if transfer:
+                transfers[identifier] = transfer
+        if row['execution'] == 'complete':
+            include_text.add(identifier)
+            if corrected_date := catalogue_dates(archive)[1]:
+                row['hints']['date'] = corrected_date
         for scan in row['scans']:
             relative = Path(scan['path'])
             target = source_dir / relative
@@ -398,13 +502,7 @@ def prepare(reader, *, require_all_pages=False, snapshot=False, include_collecti
             raise ValueError(f'A previously published scan would disappear from {identifier}')
         new_entries.append(row)
     public_ids = set(public_id_map.values())
-    confirmed = [link for link in export.get('links', []) if link['status'] == 'confirmed' and
-                 {link['from_letter'], link['to_letter']} <= public_ids]
-    for link in confirmed:
-        if link['from_letter'] not in include_text:
-            link['evidence'] = []
-    references = [reference for reference in export.get('unresolved', [])
-                  if reference['from_letter'] in include_text and reference['reference']['certainty'] == 'explicit']
+    confirmed, references = public_connections(export, public_ids, include_text, aliases, transfers)
     json_write(source_dir / 'Correspondence_viewer.json',
                dict(schema_version=1, letters=new_entries, links=confirmed, unresolved=references))
     reader.ASSETS = ()
@@ -424,11 +522,15 @@ def prepare(reader, *, require_all_pages=False, snapshot=False, include_collecti
         for scan in letter['scans']:
             if old_scans.get(scan['path']) != scan.get('revision'):
                 new_paths.add(reader.SCANS + scan['path'])
-    manifest, archive_files = build_archive(SITE / SUBPAGE, {'letters': letters}, data['links'], data['unresolved'])
     if previous_archive and set(old_scans) - duplicate_scan_paths - {scan['path'] for row in letters for scan in row['scans']}:
         raise ValueError('A previously published archive scan would disappear')
-    if snapshot and (new_paths or set(previous_archive['transcribed_ids']) - include_text):
+    published_readings = set(previous_archive.get('transcribed_ids', ()))
+    if any(keep not in include_text for old, keep in aliases.items() if old in published_readings):
+        raise ValueError('Consolidation would drop a published transcription')
+    if snapshot and (new_paths or published_readings - include_text - aliases.keys()):
         raise ValueError('The snapshot changes published scans or drops a published reading. Prepare a regular release instead.')
+    manifest, archive_files = build_archive(SITE / SUBPAGE, {'letters': letters}, data['links'], data['unresolved'],
+                                           aliases=aliases)
     merged = dict(original, folders=[f for f in original['folders'] if f['name'] not in batches],
                   links=[link for link in original['links'] if link['from_letter'] not in public_ids],
                   unresolved=[ref for ref in original['unresolved'] if ref['from_letter'] not in public_ids])
@@ -452,7 +554,8 @@ def prepare(reader, *, require_all_pages=False, snapshot=False, include_collecti
                        export_sha256=sha256(payload).hexdigest(), snapshot=snapshot,
                        exported_at=export.get('exported_at'),
                        collections=list(collection_keys), records=manifest['records'], scans=manifest['pages'],
-                       source_links_only=sorted(restricted)))
+                       source_links_only=sorted(restricted), aliases=aliases,
+                       duplicate_decisions=decision_digest(WORK.parent) if 'carnegie' in collection_keys else None))
     print(f'Prepared {len(new_entries)} source records, {len(include_text)} transcripts, and {len(scans)} JPEGs. '
           f'{len(new_paths)} new JPEGs and {len(new_archive_files)} new archive JSON files. '
           'The current reader layout will be rebuilt at publication.')
@@ -535,6 +638,10 @@ def release(publisher, args):
         target_manifest = plan['files_sha256'].get(MANIFEST)
         if target_manifest and target_manifest == verified.get('manifest_sha256'):
             raise ValueError('This archive release is already verified. Run -Publish to pick up the latest transcriptions.')
+        decision_collections = plan.get('scan_only') or plan.get('collections', LEGACY_COLLECTIONS)
+        if ('carnegie' in decision_collections
+                and plan.get('duplicate_decisions') != decision_digest(WORK.parent)):
+            raise ValueError('Carnegie duplicate decisions changed after staging. Prepare a fresh release.')
         if plan.get('scan_only'):
             for key, expected in plan['source_manifests'].items():
                 if sha256(source_manifest(key, WORK.parent).read_bytes()).hexdigest() != expected:

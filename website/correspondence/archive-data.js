@@ -39,7 +39,9 @@ const CMUArchive = (() => {
 
   async function locate(id) {
     if (!/^ltr_[a-f0-9]{32}$/.test(id)) return null;
-    const path = (await directory()).route[id.slice(4,6)];
+    const table = await directory();
+    id = table.aliases?.[id] ?? id;
+    const path = table.route[id.slice(4,6)];
     return path ? (await json(path))[id] ?? null : null;
   }
 

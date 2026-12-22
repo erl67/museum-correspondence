@@ -58,9 +58,10 @@ test('copied links keep the current site and only the archival ID', () => {
 
 test('ID lookup requests one route and never needs the filter table or full catalogue', async () => {
   const id = 'ltr_' + 'a'.repeat(32);
+  const retired = 'ltr_' + 'b'.repeat(32);
   const file = kind => 'data/ab/' + kind + '-ab' + '1'.repeat(62) + '.json';
   const fixture = new Map([['manifest.json', {version:2, collections:{test:'Test'}, directory:file('directory')}],
-    [file('directory'), {route:{aa:file('route')},size:64,browse:[null,file('browse')]}],
+    [file('directory'), {route:{aa:file('route')},aliases:{[retired]:id},size:64,browse:[null,file('browse')]}],
     [file('route'), {[id]:[64,63,65]}], [file('browse'), [{id,file:file('pack')}]],
     [file('pack'), {[id]:{letter:{letter_id:id}}}]]);
   const requests=[];
@@ -74,6 +75,7 @@ test('ID lookup requests one route and never needs the filter table or full cata
   const api=vm.runInContext('CMUArchive',local);
   assert.equal(await api.locate('invalid'),null);
   assert.equal((await api.locate(id))[0],64);
+  assert.deepEqual(await api.locate(retired), await api.locate(id));
   assert.equal(await api.locate('ltr_'+'f'.repeat(32)),null);
   assert.equal(requests.length,3);
   const [row]=await api.rows([64]);
