@@ -57,10 +57,9 @@ export function calendarSelection(index,keys,allowed=null){
 
 const color = key => ['diplodocus','douglass','carnegie'].includes(key)?key:'otherCollection'
 
-function grid(m,dates,labels,current){
+function grid(m,dates,labels,current,mini=false){
  const start=dayOfWeek(monthKey(m)+'-01')
  const total=new Date(Date.parse(monthKey(m+1)+'-01T00:00:00Z')-1).getUTCDate()
- const mini=!!current
  let html=weekdays.map(d=>`<span class="dayName">${d.slice(0,mini?1:3)}</span>`).join('')
  for(let n=0;n<start;n++)html+='<span aria-hidden="true"></span>'
  for(let n=1;n<=total;n++){
@@ -350,7 +349,7 @@ function timeline(root,{lo,hi,totals},keys){
 }
 
 function panorama(root,data,requested,preview,options){
- const {groups,labels,filterChips,hasFilters,icon,esc,onFilter,onMonth,usage}=options
+ const {groups,labels,filterChips,hasFilters,highlight,icon,esc,onFilter,onMonth,usage}=options
  const {lo,hi,dates,months,totals,dated,other}=data
  const keys=Object.keys(groups)
  const tabs=['',...keys].map(k=>{
@@ -363,8 +362,8 @@ function panorama(root,data,requested,preview,options){
  root.innerHTML=`<div class="calBanner"><div class="calWrap">
    <div class="calHeading">
     <div class="calTitle"><h1 tabindex="-1">Correspondence calendar</h1><span class="coverage">${coverage}</span></div>
-    ${hasFilters?`<div class="chips calendarFilters" role="group" aria-label="Active filters">${filterChips}
-     <button type="button" class="link clearCalendarFilters" data-act="clear-calendar-filters">Clear all filters</button>
+    ${filterChips||hasFilters?`<div class="chips calendarFilters" role="group" aria-label="Active filters">${filterChips}
+     ${hasFilters?'<button type="button" class="link clearCalendarFilters" data-act="clear-calendar-filters">Clear all filters</button>':''}
     </div>`:''}
    </div>
    <div class="calActions" ${dated?'':'hidden'}>
@@ -385,7 +384,7 @@ function panorama(root,data,requested,preview,options){
    <div class="calFoot"><span>Drag to browse months. Hover or tap a colored date to preview its records.</span><button type="button" class="nextActive" disabled></button></div>
    <div class="visuallyQuiet" role="status"></div>
   </div>
-  ${other?`<div class="calWrap otherDateRecords"><button type="button" class="monthRecords" data-date="other" aria-controls="letterPop">Other dates · ${many(other)}</button></div>`:''}`
+  ${other?`<div class="calWrap otherDateRecords"><button type="button" class="monthRecords" data-date="other" aria-controls="letterPop"${highlight==='other'?' aria-current="true"':''}>Other dates · ${many(other)}</button></div>`:''}`
  const q=selector=>root.querySelector(selector)
  q('.ctabs').onclick=e=>{
   const b=e.target.closest('button')
@@ -415,8 +414,8 @@ function panorama(root,data,requested,preview,options){
     el=document.createElement('section')
     el.className='monthSlot'
     el.innerHTML=`<div class="monthHeading"><h2>${monthNames[m%12]} <span>${year(m)}</span></h2>
-      <span>${many(totals.get(m)?.count||0)}</span></div>${grid(m,dates,labels)}
-      <div class="monthExtras">${monthRecords(m,dates)}</div>`
+      <span>${many(totals.get(m)?.count||0)}</span></div>${grid(m,dates,labels,highlight)}
+      <div class="monthExtras">${monthRecords(m,dates,highlight)}</div>`
     if(previous)previous.after(el)
     else rail.prepend(el)
     slots.set(m,el)
@@ -533,9 +532,9 @@ export function createCalendar(index,options){
   dispose=null
   root.replaceChildren()
  }
- function open(keys,month,allowed,{filterChips='',hasFilters=Boolean(filterChips)}={}){
+ function open(keys,month,allowed,{filterChips='',hasFilters=Boolean(filterChips),highlight}={}){
   close()
-  dispose=panorama(root,selection(keys,allowed),month,preview,{...options,labels,usage,filterChips,hasFilters})
+  dispose=panorama(root,selection(keys,allowed),month,preview,{...options,labels,usage,filterChips,hasFilters,highlight})
  }
  function mini(el,number,date,keys,allowed){
   const data=selection(keys,allowed)
@@ -553,7 +552,7 @@ export function createCalendar(index,options){
    el.innerHTML=`<div class="miniHead">
     ${arrow(icon,'mstep',-1,'month',current===lo)}
     <button type="button" data-expand aria-label="Open full calendar at ${month}">${month}${icon('open')}</button>
-    ${arrow(icon,'mstep',1,'month',current===hi)}</div>${grid(current,dates,labels,date)}${monthRecords(current,dates,date)}`
+    ${arrow(icon,'mstep',1,'month',current===hi)}</div>${grid(current,dates,labels,date,true)}${monthRecords(current,dates,date)}`
    if(focus)(el.querySelector('[data-mstep="'+delta+'"]:enabled')||el.querySelector('[data-expand]')).focus({preventScroll:true})
   }
   el.onclick=e=>{

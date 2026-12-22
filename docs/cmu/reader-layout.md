@@ -102,13 +102,16 @@ changes kept separate from transcription, rights, relationship and export work.
 - Keep **Explore by date** above the stories. The calendar follows the chosen
   collections across years. It opens where the most collections overlap,
   favoring the busiest month, or restores the month from `?calendar=YYYY-MM`.
-  The reader month marks the record's day when known. Its heading opens the
-  full calendar. Both views use collection colors and let readers page
+  The reader month outlines the open record's day in rust. It outlines
+  **Day unknown** for a month-only date. Its heading opens the full calendar.
+  Both views use collection colors and let readers page
   through every record on a date. Use **Day unknown** within a month and
   **Other dates** for records outside the month grid.
-  The chips below the calendar heading remove individual filters.
+  The chips below the calendar heading remove individual filters. Each
+  selected sender or recipient has its own chip in both views.
   **Clear all filters** restores the full selection for the chosen
-  collections and keeps the current month in view.
+  collections and keeps the current month in view. **View on calendar**
+  outlines the record's date or its date group when the day is unknown.
 - Keep **Explore by story** collapsed below **Browse by type**. The reader
   links to the story after the letter, with chronological routes, context
   and onward reading. Put **Licensing & attribution** in the footer. The

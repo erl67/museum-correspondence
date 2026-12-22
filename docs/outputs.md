@@ -131,13 +131,14 @@ The year is the archive catalogue year.
 
 **Explore by date** follows the selected collections. Drag or swipe across
 months or jump to one from the list. Remove a filter with its chip under
-the calendar heading. **Clear all filters** shows the full selection for
-the chosen collections.
+the calendar heading. Selected senders and recipients have one chip per name.
+**Clear all filters** shows the full selection for the chosen collections.
 Hover over or tap a colored date to preview a record. Use the preview arrows
 to see other records on that date.
 **Day unknown** appears in months with month-only records. **Other dates**
 holds year-only dates, ranges and undated records. Select the month heading
-in the reader to open the full calendar.
+in the reader to open the full calendar. **View on calendar** in the reader
+footer outlines the record's date or its date group.
 
 Select a record title to start reading. Each row shows a preview, its collection and document
 type, and a **Details** button. **Random record** draws from the current results. With all

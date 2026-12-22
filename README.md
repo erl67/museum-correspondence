@@ -16,7 +16,7 @@ viewer is retained as a reference. Explore the collections on
 [ericlaslo.com](https://ericlaslo.com/birds/correspondence/) or [cmbirds.org](https://cmbirds.org/correspondence/).
 The [original letter folders](https://ericlaslo.com/birds/correspondence/letters/) keep their separate reader.
 In Explorer, **Explore by date** opens a continuous calendar for the selected collections.
-Remove individual filters with their chips. **Clear all filters** shows the whole selected collection.
+Remove individual filters and selected names with their chips. **Clear all filters** shows the whole selected collection.
 Hover over or tap a colored day to preview a record, then select the preview to read it.
 The month beside the record works the same way. The calendar includes every document type,
 with separate entries for partial dates. It uses the [published calendar index](docs/cmu/archive-data.md#correspondence-calendar).

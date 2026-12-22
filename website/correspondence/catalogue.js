@@ -946,17 +946,19 @@ function row(r){
  <div class="recordMeta"><span class="recordCollection"><b>${esc(r.collection)}</b>${tag?`<small>${tag}</small>`:''}</span>
  <span class="recordType">${esc(r.type)}</span><button type="button" class="recordDetailsButton" data-item="${r.id}" aria-label="Details for ${titleFor(r)}">Details</button></div></article>`
 }
-function filterChips({showCollections=true}={}){
+function filterChips(){
  const selected=[]
  if(S.correspondent)selected.push(['correspondent',correspondentRoles[S.correspondent.role]+' · '+S.correspondent.name])
  if(S.q)selected.push(['q',(S.scope==='all'?'':scopes[S.scope]+' · ')+S.q])
- if(showCollections&&S.collection.length!==collectionKeys.length)selected.push(['collection',S.collection.map(k=>collectionNames[k]).join(', ')||'No collections'])
+ if(S.collection.length!==collectionKeys.length)selected.push(['collection',S.collection.map(k=>collectionNames[k]).join(', ')||'No collections'])
  if(S.type!=='all')selected.push(['type',types[S.type]])
+ const story=stories.find(([key])=>key===S.story)
+ if(story)selected.push(['story','Story · '+story[2]])
  for(const [k,label] of personFilters){
-  if(S[k].length)selected.push([k,label+' · '+nameSelectionLabel(S[k],personLabels[k])])
+  for(const name of S[k])selected.push([k,label+' · '+(personLabels[k].get(name)||name),name])
  }
  filterKeys.forEach(([k,n])=>{if(S[k]!=='all')selected.push([k,n+' · '+(optionLists[k].find(([v])=>v===S[k])?.[1]||S[k])])})
- return selected.map(([key,label])=>`<button type="button" class="tag" data-remove="${key}" aria-label="Remove ${esc(label)}"><span>${esc(label)}</span>${I('close')}</button>`).join('')
+ return selected.map(([key,label,name])=>`<button type="button" class="tag" data-remove="${key}"${name?` data-person="${esc(name)}"`:''} aria-label="Remove ${esc(label)}"><span>${esc(label)}</span>${I('close')}</button>`).join('')
 }
 // Keep calendar assets off the normal catalogue path. The reader starts the
 // optional month request alongside its record and never waits for it to render.
@@ -965,7 +967,7 @@ function calendarCSS(){
  if(!calendarStyle)calendarStyle=new Promise((resolve,reject)=>{
   const link=document.createElement('link')
   link.rel='stylesheet'
-  link.href='calendar.css?v=6'
+  link.href='calendar.css?v=8'
   link.onload=resolve
   link.onerror=()=>{link.remove();calendarStyle=null;reject(new Error('Calendar styles unavailable'))}
   document.head.append(link)
@@ -974,7 +976,7 @@ function calendarCSS(){
 }
 function getCalendar(){
  if(!calendarPromise)calendarPromise=Promise.all([
-  import('./calendar.js?v=8'),CMUArchive.json(manifest.calendar.file),calendarCSS()
+  import('./calendar.js?v=9'),CMUArchive.json(manifest.calendar.file),calendarCSS()
  ]).then(([module,index])=>{
   calendar=module.createCalendar(index,{
    root:$('#calendar'),popup:$('#letterPop'),groups:collectionNames,esc,icon:I,analytics:window.CMBirdsAnalytics,
@@ -1020,11 +1022,12 @@ function rememberMonth(month){
   if(!readerOn&&S.calendar===month)visit(pageURL(),true,history.state)
  },180)
 }
-function removeFilter(key){
- S[key]=clean()[key]
+function removeFilter(key,name){
+ if(name&&(key==='sender'||key==='recipient'))S[key]=S[key].filter(value=>value!==name)
+ else S[key]=clean()[key]
  if(key==='q')S.scope='all'
 }
-function openCalendar(month,{collection,clearFilters,remove}={}){
+function openCalendar(month,{collection,clearFilters,remove,highlight=history.state?.calendarHighlight}={}){
  visit(readerOn||!S.calendar?location.href:pageURL(),true,{...history.state,y:readerOn?G.scrollTop:scrollY})
  if(clearFilters)S={...clean(),collection:S.collection,order:S.order}
  if(collection!==undefined){
@@ -1032,11 +1035,11 @@ function openCalendar(month,{collection,clearFilters,remove}={}){
   S.page=1
  }
  if(remove){
-  removeFilter(remove)
+  removeFilter(...remove)
   S.page=1
  }
  S.calendar=month
- visit(pageURL())
+ visit(pageURL(),false,month&&highlight?{calendarHighlight:highlight}:{})
  return refresh(false,{y:0,focusCalendar:true})
 }
 function calendarEntry(){
@@ -1062,7 +1065,8 @@ async function showCalendar(seq,route){
   if(seq!==version)return
   calendarNumbers=numbers?new Set(numbers):null
   view.open(S.collection,S.calendar==='auto'?'':S.calendar,calendarNumbers,{
-   filterChips:filterChips({showCollections:false})
+   filterChips:filterChips(),hasFilters:Boolean(usesSearchFilters(S)||S.type!=='all'),
+   highlight:history.state?.calendarHighlight
   })
   // A shared letter URL can restore a calendar behind the reader.
   if(!route?.letter)view.screen('calendar')
@@ -1239,8 +1243,8 @@ document.addEventListener('click',e=>{
   return refresh(true)
  }
  if(d.remove){
-  if(S.calendar)return openCalendar(S.calendar,{remove:d.remove})
-  removeFilter(d.remove)
+  if(S.calendar)return openCalendar(S.calendar,{remove:[d.remove,d.person]})
+  removeFilter(d.remove,d.person)
   return refresh(true)
  }
 })
@@ -1648,7 +1652,7 @@ async function startReader(id,push=true,restore=0,calendarSource,direction){
  }finally{clearTimeout(indicator)}
  if(ticket!==openVersion)return
  $('#readerMessage').textContent=''
- if(push)visit(pageURL(id),false,{archiveScroll})
+ if(push)visit(pageURL(id),false,{archiveScroll,calendarHighlight:history.state?.calendarHighlight})
  contextRows=context
  opened=toPublication(d)
  readerOn=true
@@ -1691,7 +1695,7 @@ async function startReader(id,push=true,restore=0,calendarSource,direction){
 }
 function backToList(){
  ++openVersion;closePanel()
- visit(pageURL(),false,{y:archiveScroll})
+ visit(pageURL(),false,{y:archiveScroll,calendarHighlight:history.state?.calendarHighlight})
  showList(archiveScroll)
  if(S.calendar)calendar?.screen('calendar')
  if(originButton?.isConnected&&originButton.closest('#explorer'))originButton.focus({preventScroll:true})
@@ -1859,7 +1863,10 @@ async function doOp(op,b){
  if(op==='story')return storyPanel()
  if(op==='return')return backToList()
  if(op==='archive')return S.calendar?openCalendar(''):backToList()
- if(op==='calendar')return openCalendar(calendarDate(record()).slice(0,7)||S.calendar||'auto')
+ if(op==='calendar'){
+  const date=calendarDate(record())
+  return openCalendar(date.slice(0,7)||S.calendar||'auto',{highlight:date||'other'})
+ }
  if(op==='expand'){window.CMBirdsAnalytics?.event('correspondence-original-open');return larger(i)}
  if(op==='exitLarge')return big.close()
  if(op==='largePrev'||op==='largeNext')return larger(bigPage+(op==='largePrev'?-1:1))
