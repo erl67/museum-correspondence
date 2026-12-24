@@ -130,15 +130,22 @@ function sumTypeCounts(totals,collections){
  return sum
 }
 
-function resultsByType(matches,index,selected){
+function resultsWithCounts(matches,index,{collection,type:selectedType}){
  const numbers=[],typeCounts={}
+ const collectionCounts=Object.fromEntries(index.groups.map(key=>[key,0]))
+ collectionCounts['']=0
+ const selected=new Set(collection)
  for(const n of matches){
-  const [,position,,,,,flags]=index.numbers[n]
-  const type=index.types[position]
-  countDocumentType(typeCounts,type,flags)
-  if(matchesDocumentType(selected,type,flags))numbers.push(n)
+  const [group,position,,,,,flags]=index.numbers[n]
+  const key=index.groups[group],type=index.types[position]
+  const included=selected.has(key)
+  if(included)countDocumentType(typeCounts,type,flags)
+  if(!matchesDocumentType(selectedType,type,flags))continue
+  collectionCounts[key]++
+  collectionCounts['']++
+  if(included)numbers.push(n)
  }
- return {numbers,typeCounts}
+ return {numbers,typeCounts,collectionCounts}
 }
 
 function filtered(s,index,choices,counts){
@@ -747,7 +754,9 @@ document.addEventListener('pointerdown',e=>{
 })
 $('#docType').innerHTML=options([['all','All document types'],...Object.entries(types)])
 $('#tabs').innerHTML=[['','All collections'],...Object.entries(collectionNames)].map(([key,label])=>
- `<button data-group="${esc(key)}">${esc(label)}${key==='diplodocus'?'<span class="wide">(Dippy)</span>':''}<small>${count(key?counts.collections[key]:manifest.records)}</small></button>`).join('')
+ `<button data-group="${esc(key)}">${esc(label)}${key==='diplodocus'?'<span class="wide">(Dippy)</span>':''}<small></small></button>`).join('')
+const collectionButtons=$$('#tabs [data-group]')
+const collectionTotals={'':manifest.records,...counts.collections}
 $('#choices').innerHTML=Object.entries(collectionNames).map(([key,label])=>`<label><input name="collection" type="checkbox" value="${esc(key)}">${esc(label)}</label>`).join('')
 $('#stories').innerHTML=stories.map(([key,range,name,description])=>`<button class="story" data-story="${key}"><time>${range}</time><strong>${name}</strong><span class="teaser">${description}</span></button>`).join('')
 $('#paths').hidden=!stories.length
@@ -799,6 +808,12 @@ async function getFilters(){
   typeTotals??=typeCountsByCollection(filterIndex)
  }
  return filterIndex
+}
+function renderCollectionCounts(totals){
+ for(const button of collectionButtons){
+  const key=button.dataset.group
+  button.querySelector('small').textContent=totals?count(totals[key]||0):'—'
+ }
 }
 function renderTypeCounts(totals){
  for(const button of typeButtons){
@@ -859,8 +874,11 @@ async function search(s,seq){
 function usesSearchFilters(s){
  return s.q||s.correspondent||s.sender.length||s.recipient.length||s.story||filterKeys.some(([key])=>s[key]!=='all')
 }
+function needsFilteredCounts(s){
+ return s.type!=='all'||usesSearchFilters(s)
+}
 function simpleGroup(s){
- if(usesSearchFilters(s)||s.type!=='all'||s.order!=='Featured')return null
+ if(needsFilteredCounts(s)||s.order!=='Featured')return null
  if(s.collection.length===collectionKeys.length)return ''
  return s.collection.length===1?s.collection[0]:null
 }
@@ -871,14 +889,15 @@ async function results(s,seq){
   return {numbers:null,rows:first.map(([n,row])=>remember(n,row)),
    total:group?counts.collections[group]:manifest.records}
  }
- const scoped=usesSearchFilters(s)
- // Each count represents choosing that type with the other filters in place.
- const matches=await search(scoped?{...s,type:'all'}:s,seq)
+ const scoped=needsFilteredCounts(s)
+ // Search once across collections and types, then count each choice with the other filters applied.
+ const matches=await search(scoped?{...s,collection:collectionKeys,type:'all'}:s,seq)
  if(seq!==version)return
- const {numbers,typeCounts}=scoped?resultsByType(matches,filterIndex,s.type):{numbers:matches}
+ const result=scoped?resultsWithCounts(matches,filterIndex,s):{numbers:matches}
+ const {numbers}=result
  const page=Math.min(s.page,Math.max(1,Math.ceil(numbers.length/pageSize)))
  const rows=await loadRows(numbers.slice((page-1)*pageSize,page*pageSize))
- return {numbers,rows,total:numbers.length,typeCounts}
+ return {...result,rows,total:numbers.length}
 }
 
 function highlight(text){
@@ -1065,7 +1084,7 @@ async function showCalendar(seq,route){
   if(seq!==version)return
   calendarNumbers=numbers?new Set(numbers):null
   view.open(S.collection,S.calendar==='auto'?'':S.calendar,calendarNumbers,{
-   filterChips:filterChips(),hasFilters:Boolean(usesSearchFilters(S)||S.type!=='all'),
+   filterChips:filterChips(),hasFilters:Boolean(needsFilteredCounts(S)),
    highlight:history.state?.calendarHighlight
   })
   // A shared letter URL can restore a calendar behind the reader.
@@ -1089,7 +1108,8 @@ function populate(){
  syncFilters()
  const applied=filterKeys.filter(([k])=>S[k]!=='all').length+personFilters.filter(([k])=>S[k].length).length
  $('#filterCount').textContent=applied||''
- $$('[data-group]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.group?S.collection.length===1&&S.collection.includes(b.dataset.group):S.collection.length===collectionKeys.length))
+ collectionButtons.forEach(b=>b.setAttribute('aria-pressed',b.dataset.group?S.collection.length===1&&S.collection.includes(b.dataset.group):S.collection.length===collectionKeys.length))
+ renderCollectionCounts(needsFilteredCounts(S)?null:collectionTotals)
  $$('.story').forEach(b=>b.setAttribute('aria-pressed',b.dataset.story===S.story))
  updateTypeCounts()
  const st=stories.find(t=>t[0]===S.story)
@@ -1097,8 +1117,9 @@ function populate(){
  const chips=filterChips()
  $('#chips').innerHTML=chips+(chips?'<button type="button" class="link" data-act="reset">Clear all</button>':'')
 }
-function draw({rows,total:n,numbers,typeCounts}){
+function draw({rows,total:n,numbers,typeCounts,collectionCounts}){
  visible=numbers
+ if(collectionCounts)renderCollectionCounts(collectionCounts)
  if(typeCounts)renderTypeCounts(typeCounts)
  // Earlier pages can be read back from their bounded file cache.
  lookup.clear()

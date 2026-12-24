@@ -121,7 +121,8 @@ annotations. See [how the reader loads and retires files](cmu/archive-data.md).
 Open the archive from Bird Projects or from the expandable sections below the letter folders
 in the correspondence reader. The sections show letter and telegram counts and link to the
 correspondence or all records in each collection. In the Explorer, use the collection tabs
-or the collection checklist under **Filters**. Combine text search with surname-first
+or the collection checklist under **Filters**. Each tab counts the records that would
+match in that collection with the other filters applied. Combine text search with surname-first
 sender and recipient lists, year, document type, and language. The Language list uses saved
 transcription metadata. Preparing an archive release consolidates recognized language codes,
 names and spellings into standard English labels in the filter and on individual record pages.

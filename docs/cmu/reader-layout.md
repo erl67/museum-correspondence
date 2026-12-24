@@ -95,8 +95,9 @@ changes kept separate from transcription, rights, relationship and export work.
   search uses term indexes and checks candidate records for phrases.
   The Sender and Recipient dropdowns let readers find and check multiple
   catalogue name variants, or clear a field before applying filters.
-  **Browse by type** totals follow the current search and filters. Each
-  number shows how many records choosing that type would return.
+  Each collection tab shows how many records choosing that collection
+  would return with the other filters in place. **Browse by type** shows
+  the equivalent counts for document types in the selected collections.
   **Random record** draws from the current results. With all types selected,
   it draws from transcribed letters when available.
 - Keep **Explore by date** above the stories. The calendar follows the chosen

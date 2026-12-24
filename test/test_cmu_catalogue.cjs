@@ -328,7 +328,7 @@ test('collection type totals match the browse filters for single, combined and e
   }
 });
 
-test('type counts describe the sender matches across all available document types', () => {
+test('collection and type counts keep the other filters across the full results', () => {
   const index = {
     groups: defaults.collection, types: ['letters', 'reports'],
     numbers: [
@@ -339,13 +339,29 @@ test('type counts describe the sender matches across all available document type
   };
   const choices = {sender: [['wjholland'], ['earldouglass']], recipient: [], language: []};
   const state = {...defaults, collection: ['diplodocus'], sender: ['wjholland'], year: '1909', order: 'Featured'};
-  const matches = filtered(state, index, choices, {});
-  const reports = context.resultsByType(matches, index, 'reports');
+  const matches = filtered({...state, collection: index.groups}, index, choices, {});
+  const check = changes => context.resultsWithCounts(matches, index, {...state, ...changes});
+  const reports = check({type: 'reports'});
   assert.deepEqual(Array.from(reports.numbers), [2]);
   assert.deepEqual({...reports.typeCounts}, {letters: 2, letter: 1, telegrams: 1, reports: 1});
-  const empty = context.resultsByType(matches, index, 'visual');
+  assert.deepEqual({...reports.collectionCounts}, {'': 1, diplodocus: 1, douglass: 0});
+
+  const letters = check({type: 'letter', collection: ['douglass']});
+  assert.deepEqual(Array.from(letters.numbers), [5]);
+  assert.deepEqual({...letters.typeCounts}, {letters: 1, letter: 1});
+  assert.deepEqual({...letters.collectionCounts}, {'': 2, diplodocus: 1, douglass: 1});
+  const combined = check({type: 'letters', collection: index.groups});
+  assert.deepEqual(Array.from(combined.numbers), [0, 1, 5]);
+  assert.deepEqual({...combined.collectionCounts}, {'': 3, diplodocus: 2, douglass: 1});
+
+  const empty = check({type: 'visual'});
   assert.equal(empty.numbers.length, 0);
   assert.deepEqual({...empty.typeCounts}, {...reports.typeCounts});
+  assert.deepEqual({...empty.collectionCounts}, {'': 0, diplodocus: 0, douglass: 0});
+  const none = check({collection: []});
+  assert.equal(none.numbers.length, 0);
+  assert.deepEqual({...none.typeCounts}, {});
+  assert.deepEqual({...none.collectionCounts}, {'': 4, diplodocus: 3, douglass: 1});
 });
 
 test('name filters match any checked value per role and preserve selections in links', () => {
