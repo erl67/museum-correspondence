@@ -92,7 +92,14 @@ catalogues’ original creator and rights fields. The verified update added 11 p
 six POWER Library entries and three CMU entries, bringing the Carnegie total to 3,788 hosted
 page images. The CMU entries for Ellery Sedgwick
 (86285), John W. Beatty (86386) and Andrew Carnegie to Robert A. Franks (86392) retain source scan
-links. A reading snapshot keeps the existing scan coverage.
+links in that release. A reading snapshot keeps the existing scan coverage.
+
+The owner approved both scans and transcriptions for [Beatty to Carnegie](https://cmbirds.org/correspondence/?letter=ltr_62f03ef4907957d3b00de54378151d26)
+(CMU 86386, 18 April 1907, two pages) and [Carnegie to Franks](https://cmbirds.org/correspondence/?letter=ltr_396a626f76ab5a94bcc9f3978fc1f9c3)
+(CMU 86392, 19 April 1907, one page). `CARNEGIE_APPROVED_LETTERS` in
+`scripts/cmu_collections.py` matches both the catalogue node and archival identifier.
+A regular release adds the three scans. Verification compares each hosted JPEG with
+its original checksum. Both letters retain CMU’s catalogue rights statements.
 
 [Theodore Roosevelt Center biography](https://www.theodorerooseveltcenter.org/encyclopedia/politics-and-government/william-loeb-jr/)
 

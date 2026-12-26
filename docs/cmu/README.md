@@ -154,7 +154,7 @@ cost line says the estimate is unavailable. [Usage and costs](../configuration.m
 For an unknown outcome after an interruption,
 inspect the saved attempt before choosing `-RetryInterruptedItem <number>`. [Batch recovery](../drive-transcription.md#5-transcribe)
 
-The [archive reader](https://ericlaslo.com/birds/correspondence/) displays
+The [archive reader](https://cmbirds.org/correspondence/) displays
 the saved readings and original scans after a separate [website release](../outputs.md#correspondence-explorer).
 Release preparation standardizes recognized language names and codes for the filter and record
 pages. It preserves language evidence, certainty and the original readings in the working store.

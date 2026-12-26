@@ -72,10 +72,23 @@ LOEB_CREATOR_CORRECTION = (
     'The original catalogue lists William Loeb (1905–1981).'
 )
 
+# The project owner approved both the transcriptions and original page scans.
+CARNEGIE_APPROVED_LETTERS = {
+    '86386': 'Carnegie_cor_box00005_fld00015_bdl0064_doc0001',  # Beatty to Carnegie
+    '86392': 'Carnegie_cor_box00005_fld00015_bdl0066_doc0001',  # Carnegie to Franks
+}
+
+
+def approved_carnegie_letter(item):
+    expected = CARNEGIE_APPROVED_LETTERS.get(str(item['node']))
+    return item['collection'] == 'carnegie' and expected is not None and item.get('source_archive_id') == expected
+
 
 def carnegie_release_clearance(item):
     if item['collection'] != 'carnegie':
         return None
+    if approved_carnegie_letter(item):
+        return 'The project owner approved display of this letter’s scans and transcription.'
     if str(item['node']) in LOEB_PRESIDENTIAL_RECORDS:
         return 'The project owner confirmed the catalogue error and approved display of the official correspondence.'
     url = (item.get('reuse') or {}).get('url') or ''

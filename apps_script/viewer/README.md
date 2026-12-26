@@ -1,8 +1,8 @@
 # Legacy Google Apps Script correspondence viewer
 
 The legacy viewer displays a deprecation notice that links to the
-**[new letter reader](https://ericlaslo.com/birds/correspondence/letters/)**.
-Individual public links use `https://ericlaslo.com/birds/correspondence/letters/?letter=<archival-id>`. The website serves
+**[new letter reader](https://cmbirds.org/correspondence/letters/)**.
+Individual public links use `https://cmbirds.org/correspondence/letters/?letter=<archival-id>`. The website serves
 mirrored files from its own hosting. Drive is the working location for new scans and
 transcription. See the [current publishing workflow](../../docs/outputs.md#how-the-website-receives-new-readings).
 
@@ -94,7 +94,7 @@ Add these query strings to the legacy Apps Script `/exec` URL:
 | `?letter=ltr_…` | Opens the letter with that archival ID. Copy the full ID from a viewer letter link. |
 
 Apps Script runs outside both Birds domains. Its **Copy letter link** button uses the
-`https://ericlaslo.com/birds/correspondence/letters/?letter=ltr_…` format. Its reading and navigation links use the
+`https://cmbirds.org/correspondence/letters/?letter=ltr_…` format. Its reading and navigation links use the
 legacy Apps Script deployment URL.
 
 The two person shortcuts keep the search box empty and leave every other folder visible and

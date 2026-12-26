@@ -240,10 +240,10 @@ twice. Nodes 86755 and 86269 have custom copy without a story. The reader
 uses the first matching story for its featured link. Details can show both.
 
 `specimenRef` links directly to the Atlas by layer and catalogue number.
-For nodes 86654 and 86663, [CM 84](https://ericlaslo.com/birds/atlas/?layer=paleontology-types&record=84)
-and [CM 94](https://ericlaslo.com/birds/atlas/?layer=paleontology-axial&record=94)
+For nodes 86654 and 86663, [CM 84](https://cmbirds.org/atlas/?layer=paleontology-types&record=84)
+and [CM 94](https://cmbirds.org/atlas/?layer=paleontology-axial&record=94)
 give historical context drawn from existing evidence. For node 87234,
-[CM 3018](https://ericlaslo.com/birds/atlas/?layer=paleontology-types&record=3018)
+[CM 3018](https://cmbirds.org/atlas/?layer=paleontology-types&record=3018)
 is a likely identification inferred from research. Keep the qualification,
 the evidence link and the distinction between contextual and explicit
 identifications. These labels add no verified relationship to the store.

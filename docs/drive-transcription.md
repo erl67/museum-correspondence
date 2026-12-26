@@ -264,7 +264,7 @@ To regenerate the reports from saved results without any Gemini requests, run:
 Always include both the store and output options shown above. The program does not remember
 the last `--output` setting.
 
-Read the public collection at **[ericlaslo.com/birds/correspondence/letters/](https://ericlaslo.com/birds/correspondence/letters/)**.
+Read the public collection at **[cmbirds.org/correspondence/letters/](https://cmbirds.org/correspondence/letters/)**.
 `G:\My Drive\Correspondence` is where you add scans and run transcriptions. The website serves
 mirrored files from its own hosting. Drive copies refresh as part of the working workflow, and
 the website mirror refreshes separately. See [how to refresh the mirror](outputs.md#how-the-website-receives-new-readings).

@@ -47,7 +47,7 @@ test('named archives use indexed senders and recipients and preserve explicit se
 
 test('copied links keep the current site and only the archival ID', () => {
   const id = 'ltr_' + 'a'.repeat(32);
-  for (const base of ['https://ericlaslo.com/birds/', 'https://cmbirds.org/']) {
+  for (const base of ['https://example.com/birds/', 'https://cmbirds.org/']) {
     const root = base + 'correspondence/';
     context.location = new URL(root + 'index.html?q=private&collection=carnegie#record');
     assert.equal(context.recordLink(id), root + '?letter=' + id);
@@ -280,6 +280,16 @@ test('language choices are alphabetical and no language is required by default',
     ['english', 'English'], ['spanish', 'Spanish'],
   ]);
   assert.deepEqual(Array.from(missing.languages), []);
+});
+
+test('transcriptions with external scans match both applicable availability filters', () => {
+  const index = {groups:['carnegie'],types:['letters'],orders:{Featured:[0,1,2,3]},
+    numbers:[0,1,2,3].map(flags=>[0,0,'1907',-1,-1,[],flags])};
+  const check = view=>filtered({...defaults,collection:['carnegie'],order:'Featured',view,start:'all',end:'all'},
+    index,{language:[]},{});
+  assert.deepEqual(check('text'), [1,3]);
+  assert.deepEqual(check('source'), [0,1]);
+  assert.deepEqual(check('scans'), [2]);
 });
 
 test('compact filters combine availability, language, people and year and survive pagination', () => {

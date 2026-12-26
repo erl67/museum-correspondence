@@ -90,7 +90,7 @@ it does not run a new search for candidates. After changed readings or reference
 
 ## How the website receives new readings
 
-The [original folder reader](https://ericlaslo.com/birds/correspondence/letters/)
+The [original folder reader](https://cmbirds.org/correspondence/letters/)
 serves Smith and Shufeldt letters. The [Explorer](#correspondence-explorer) serves
 the larger collections. Each uses its own directory and the same archival ID format.
 Use the copy button in the appropriate reader. See the [Bird Projects handoff](bird-projects-handoff.md)
@@ -111,7 +111,7 @@ reader serves the mirrored files from the website, without Apps Script or Drive 
 
 ### Correspondence Explorer
 
-[Browse the correspondence archives](https://ericlaslo.com/birds/correspondence/).
+[Browse the correspondence archives](https://cmbirds.org/correspondence/).
 See the [CMU transcription guide](cmu/README.md) for Gemini processing and source attribution.
 The Explorer uses `correspondence/?letter=<id>` and includes the original CMU
 collection, item and page citations. The browser loads a prepared first page, counts and
@@ -204,10 +204,23 @@ the newer release and prepare again. A regular release also requires its working
 The website receives the changed JSON
 and any new scans before the manifest references them. Existing JPEGs are reused. A corrected
 transcription updates the affected record group, browse pages and indexes. The
-publisher uses Node.js to run the shared reader rules locally. A verified publication
-also checks for superseded archive JSON files that have been unused for seven days.
+publisher uses Node.js to run the shared reader rules locally.
 The publisher checks the existing homepage collection links. The website checkout maintains the permanent homepage entries.
 If the upload finished but verification was interrupted, run `.\scripts\Publish-CmuBatch.ps1 -Verify`.
+
+After **Publication complete**, the publisher can spend up to 20 seconds on SFTP cleanup.
+If cleanup pauses or times out, the release has already passed verification. The next
+publication resumes cleanup automatically. To finish a large backlog in one session,
+run the following command once the publisher exits.
+
+```powershell
+.\scripts\Publish-CmuBatch.ps1 -Cleanup
+```
+
+This removes [superseded archive JSON](cmu/archive-data.md#release-maintenance) from
+the host and local staging folder after seven days. It reports progress every 20 files
+and at the end. You can interrupt it and run the same command again. It uses the last
+verified release and does not upload files or run transcription.
 
 Additional collections use the same manifest, browse pages and stable record URLs.
 The verified baseline already includes Andrew Carnegie. Keep its source inventory and Drive

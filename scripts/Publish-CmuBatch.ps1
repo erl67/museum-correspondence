@@ -12,7 +12,9 @@ param(
     [Parameter(Mandatory, ParameterSetName = 'PrepareSnapshot')]
     [switch] $PrepareSnapshot,
     [Parameter(Mandatory, ParameterSetName = 'Verify')]
-    [switch] $Verify
+    [switch] $Verify,
+    [Parameter(Mandatory, ParameterSetName = 'Cleanup')]
+    [switch] $Cleanup
 )
 
 $ErrorActionPreference = 'Stop'
@@ -39,6 +41,10 @@ try {
     }
     if ($Verify) {
         Invoke-CmuPython scripts/publish_cmu_release.py verify
+        return
+    }
+    if ($Cleanup) {
+        Invoke-CmuPython scripts/publish_cmu_release.py cleanup
         return
     }
     if ($PrepareSnapshot) {

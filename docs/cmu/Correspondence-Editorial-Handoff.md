@@ -80,13 +80,13 @@ The four original paths are **One skeleton, then a quarry**, **Moving Dippy**, *
 
 > On Sunday morning Peterson rode into camp carrying an order from Hatcher. Reed appealed to Holland that day. On Monday, Peterson wrote to Holland about the same confrontation. Reed thought a promise had been broken. Peterson had a quarry to keep running.
 
-1. **[W. H. Reed to W. J. Holland, 27 May](https://ericlaslo.com/birds/correspondence/?letter=ltr_28cd57ab10d75093b5106b672234f374)** · node 86662 · Box 1, Folder 56, Document 1 · pp. 1–2
+1. **[W. H. Reed to W. J. Holland, 27 May](https://cmbirds.org/correspondence/?letter=ltr_28cd57ab10d75093b5106b672234f374)** · node 86662 · Box 1, Folder 56, Document 1 · pp. 1–2
 
    > Hatcher has ordered Reed to turn over the fossils, supplies and accounts to Peterson. Reed says the order breaks a verbal agreement. He appeals to Holland and draws the line at taking orders from Peterson.
 
    Reed underlines his refusal on page 2. “I will never strike a pick in the ground under Mr. Peterson” is visible in the scan. Keep the following qualification in context. Reed still acknowledges Peterson’s abilities as a collector.
 
-2. **[O. A. Peterson to W. J. Holland, 28 May](https://ericlaslo.com/birds/correspondence/?letter=ltr_ff1bfdcb9e925327953bf1ad59adcac4)** · node 86663 · Box 1, Folder 55, Document 1 · p. 1
+2. **[O. A. Peterson to W. J. Holland, 28 May](https://cmbirds.org/correspondence/?letter=ltr_ff1bfdcb9e925327953bf1ad59adcac4)** · node 86663 · Box 1, Folder 55, Document 1 · p. 1
 
    > Peterson says Reed agreed to surrender the museum’s quarry, cabin and tools but refused to work under him. Peterson has hired back one of the men and plans to keep digging while he waits for instructions.
 
@@ -111,11 +111,11 @@ Separate the physical fossil from a cast, a replica, a mount assembled from mult
 
 ### Three existing examples
 
-- [CM 3018](https://ericlaslo.com/birds/atlas/?layer=paleontology-types&record=3018) · **Likely specimen**. On 26 August 1909 Douglass describes what he thinks is a single animal (87234, p. 3). The Atlas card gives *Apatosaurus louisae*, Earl Douglass and 17 August 1909. The key inference is the identification of the first quarry skeleton as field no. 1 in the [quarry history](https://npshistory.com/publications/dino/acm-v81n3-2013.pdf) (p. 153 and fig. 39). Compare the [specimen history](https://pmc.ncbi.nlm.nih.gov/articles/PMC8793732/). Never imply Douglass wrote the modern number in that passage.
-- [CM 84](https://ericlaslo.com/birds/atlas/?layer=paleontology-types&record=84) · **Excavation context**. Wortman, 11 September 1899, node 86654, pp. 2–3. The card identifies the Quarry D *Diplodocus carnegii* holotype.
-- [CM 94](https://ericlaslo.com/birds/atlas/?layer=paleontology-axial&record=94) · **Field season context**. Peterson, 28 May 1900, node 86663. The card lists Peterson and Gilmore, the 1900 season and Quarry D. The personnel dispute does not identify particular vertebrae.
+- [CM 3018](https://cmbirds.org/atlas/?layer=paleontology-types&record=3018) · **Likely specimen**. On 26 August 1909 Douglass describes what he thinks is a single animal (87234, p. 3). The Atlas card gives *Apatosaurus louisae*, Earl Douglass and 17 August 1909. The key inference is the identification of the first quarry skeleton as field no. 1 in the [quarry history](https://npshistory.com/publications/dino/acm-v81n3-2013.pdf) (p. 153 and fig. 39). Compare the [specimen history](https://pmc.ncbi.nlm.nih.gov/articles/PMC8793732/). Never imply Douglass wrote the modern number in that passage.
+- [CM 84](https://cmbirds.org/atlas/?layer=paleontology-types&record=84) · **Excavation context**. Wortman, 11 September 1899, node 86654, pp. 2–3. The card identifies the Quarry D *Diplodocus carnegii* holotype.
+- [CM 94](https://cmbirds.org/atlas/?layer=paleontology-axial&record=94) · **Field season context**. Peterson, 28 May 1900, node 86663. The card lists Peterson and Gilmore, the 1900 season and Quarry D. The personnel dispute does not identify particular vertebrae.
 
-Use the record’s actual layer and exact ID. Check the opened card. The generic URL is `/birds/atlas/?layer=<layer>&record=<encoded-id>` on ericlaslo.com and `/atlas/?layer=<layer>&record=<encoded-id>` on cmbirds.org. Preserve prefixes and leading zeros. Build the link from the viewer’s site root and use URL encoding.
+Use the record’s actual layer and exact ID. Check the opened card. The generic URL is `/birds/atlas/?layer=<layer>&record=<encoded-id>` on the parent host and `/atlas/?layer=<layer>&record=<encoded-id>` on cmbirds.org. Preserve prefixes and leading zeros. Build the link from the viewer’s site root and use URL encoding.
 
 ## Link a dig site, city or town in the Paleontology Atlas
 
@@ -124,7 +124,7 @@ A place is a worthwhile destination on its own. First distinguish **where the le
 ### How to make the link
 
 1. Confirm the historical place and jurisdiction using the document and an appropriate public reference. Resolve namesakes, old spellings and renamed towns. Record how precise the location is. Use a public, appropriately broad view for an estimate or sensitive site.
-2. Open [Paleontology](https://ericlaslo.com/birds/atlas/paleo), choose the intended layers, and position the map. For a town or regional view, clear search and close the specimen card. For a quarry record list, search the actual locality wording and inspect the matches. Map zoom does not geographically limit the search.
+2. Open [Paleontology](https://cmbirds.org/atlas/paleo), choose the intended layers, and position the map. For a town or regional view, clear search and close the specimen card. For a quarry record list, search the actual locality wording and inspect the matches. Map zoom does not geographically limit the search.
 3. Use **Share map view**, reopen the link in a clean tab and verify its extent, filters and panel. Check both desktop and phone. The Atlas saves the camera as **longitude, latitude, zoom**. A camera center is a viewing choice. It does not create a new locality pin or prove a findspot.
 4. In the correspondence reader, link a short phrase such as **View the Jensen area**, **Explore Quarry D records** or **Written from Vernal**. Reserve the catalogue-number link for a specimen card. Keep the Atlas out of the reader header.
 
@@ -132,10 +132,10 @@ A place is a worthwhile destination on its own. First distinguish **where the le
 
 | Destination | Link | Why this choice works |
 | --- | --- | --- |
-| Town or field headquarters | [View the Jensen, Utah area](https://ericlaslo.com/birds/atlas/paleo#map=-109.4,40.4,9&closed=1) | Approximate regional view. Searching “Jensen” returned two collectors’ names, with localities in Powder Wash and Lily Park. The name search would mislead. |
-| Specific dig site | [Explore Sheep Creek, Quarry D records](https://ericlaslo.com/birds/atlas/paleo#map=-106,42,6&q=Sheep+Creek%2C+Quarry+D&results=1) | Thirteen matching records in each local edition. The map is regional. The record list is the useful destination. |
-| Broader collecting area | [Dinosaur National Monument records](https://ericlaslo.com/birds/atlas/paleo#map=-109.4,40.4,6&q=Dinosaur+National+Monument&results=1) | Both editions return records. The monument is broader than the Carnegie Quarry. |
-| Confirmed precise edition only | [Carnegie Quarry search](https://ericlaslo.com/birds/atlas/paleo#map=-109.4,40.4,6&q=Carnegie+Quarry&results=1) | Returned 307 results in the local Precise edition and zero in the default edition. Use only after checking the destination edition. |
+| Town or field headquarters | [View the Jensen, Utah area](https://cmbirds.org/atlas/paleo#map=-109.4,40.4,9&closed=1) | Approximate regional view. Searching “Jensen” returned two collectors’ names, with localities in Powder Wash and Lily Park. The name search would mislead. |
+| Specific dig site | [Explore Sheep Creek, Quarry D records](https://cmbirds.org/atlas/paleo#map=-106,42,6&q=Sheep+Creek%2C+Quarry+D&results=1) | Thirteen matching records in each local edition. The map is regional. The record list is the useful destination. |
+| Broader collecting area | [Dinosaur National Monument records](https://cmbirds.org/atlas/paleo#map=-109.4,40.4,6&q=Dinosaur+National+Monument&results=1) | Both editions return records. The monument is broader than the Carnegie Quarry. |
+| Confirmed precise edition only | [Carnegie Quarry search](https://cmbirds.org/atlas/paleo#map=-109.4,40.4,6&q=Carnegie+Quarry&results=1) | Returned 307 results in the local Precise edition and zero in the default edition. Use only after checking the destination edition. |
 
 The map examples use the existing fragment format. The search belongs **after the hash**, alongside `map`. A stand-alone `?q=` does not restore the Atlas search. A shared map may include layers, padding and other state. Preserve those fields when they matter. Avoid sharing a draft query or an unrelated selected card. On cmbirds.org the equivalent map path is `/atlas/paleo`.
 

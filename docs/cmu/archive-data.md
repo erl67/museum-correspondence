@@ -160,13 +160,20 @@ Prepare fresh data after changing the profiles or matching rules.
   `-Verify` checks a completed transfer and can finish
   recording the baseline after an interruption.
 - [cmu_cleanup.py](../../scripts/cmu_cleanup.py) records superseded files in
-  `local/cmu-diplodocus-douglass/source/retired-archive-data.json`. A later
-  verified publication removes those still unused after seven days. Reused
-  files drop off the list. The cleanup checks the hosted manifest, paths
-  and checksums before removal. It only targets generated archive data.
+  `local/cmu-diplodocus-douglass/source/retired-archive-data.json`. Files
+  become eligible after seven days. Reused files drop off the list.
+  After **Publication complete**, the publisher starts a separate cleanup
+  process if files are due. It stops starting new files after 10 seconds.
+  The publisher allows 20 seconds total, including SFTP connection setup.
   The verification-only and layout-only commands never delete hosted files.
-  There is no scheduled cleanup job. Keep the publisher's SFTP setup and
-  the website backup dependencies available for this step.
+- Use [`-Cleanup`](../outputs.md#correspondence-explorer) to process all files
+  currently due without the publication time limit. It takes the publication
+  lock, checks the staged manifest and inventory against the saved verification,
+  and checks the hosted manifest, paths and checksums before removing generated
+  archive JSON. Run it before staging a different release. Progress is saved
+  after every 20 files and after the final partial batch. An interrupted batch
+  can be checked again, including files already missing from the host.
+  Keep the publisher's SFTP setup and website backup dependencies available.
 
 ## Hosting capacity
 

@@ -1,7 +1,10 @@
+from contextlib import redirect_stdout
 from hashlib import sha256
 from importlib.util import module_from_spec, spec_from_file_location
+from io import StringIO
 import json
 from pathlib import Path
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -67,6 +70,55 @@ class ArchiveReleaseTests(unittest.TestCase):
 
         with patch.object(self.release, 'source_manifest', return_value=manifest):
             self.assertEqual(self.release.source_links_only(items), {'86285', 'copy'})
+
+    def test_beatty_and_franks_scan_approval_is_bound_to_the_source_letters(self):
+        for node, bundle in [('86386', '0064'), ('86392', '0066')]:
+            item = dict(collection='carnegie', node=node, pages=[{}],
+                        source_archive_id=f'Carnegie_cor_box00005_fld00015_bdl{bundle}_doc0001',
+                        reuse={'url': 'https://rightsstatements.org/vocab/InC/1.0/'})
+            self.assertIn('scans and transcription', self.release.carnegie_release_clearance(item))
+            self.assertEqual(self.release.source_links_only([item]), set())
+            for change in (dict(node='86285'), dict(collection='douglass'), dict(source_archive_id='other')):
+                self.assertIsNone(self.release.carnegie_release_clearance(dict(item, **change)))
+
+    def test_before_scan_release_snapshot_keeps_source_links_and_checks_page_order(self):
+        for node, bundle, count in [('86386', '0064', 2), ('86392', '0066', 1)]:
+            receipts = [dict(position=i, image_id=f'img{i}', drive_relative_path=f'{i}.jpg', bytes=12, sha256='hash')
+                        for i in range(1, count + 1)]
+            archive = dict(collection='carnegie', node=node, catalogue_id='id', pages=receipts,
+                           source_archive_id=f'Carnegie_cor_box00005_fld00015_bdl{bundle}_doc0001')
+            scans = [dict(image_id=p['image_id'], path=p['drive_relative_path'], size=12, order=p['position'],
+                          status='ready', sha256='hash') for p in receipts]
+            pages = [dict(image_id=p['image_id'], status='text', text=f"Page {p['position']}", annotations=[])
+                     for p in receipts]
+            record = dict(letter_id='id', execution='complete', transcription_review='unreviewed',
+                          scans=scans, pages=pages, provenance='private')
+            letter = dict(letter_id='id', pages=[], scans=[], archive_source={'scan_access': 'source'})
+            add = self.release.add_source_transcription
+            add(letter, dict(archive, node='86285'), record)
+            add(letter, dict(archive, source_archive_id='other'), record)
+            add(letter, archive, dict(record, execution='failed'))
+            self.assertFalse(letter['pages'])
+            with self.assertRaisesRegex(ValueError, 'does not match'):
+                add(letter, archive, dict(record, pages=pages[::-1] if count > 1 else []))
+            with self.assertRaisesRegex(ValueError, 'Snapshot scans'):
+                add(letter, archive, dict(record, scans=[dict(p, sha256='changed') for p in scans]))
+            add(letter, archive, record)
+            self.assertEqual(letter['pages'], pages)
+            self.assertEqual(letter['execution'], 'complete')
+            self.assertEqual(letter['transcription_review'], 'unreviewed')
+            self.assertEqual(letter['scans'], [])
+            self.assertEqual(letter['archive_source'], {'scan_access': 'source'})
+            self.assertNotIn('provenance', letter)
+
+    def test_latest_upgrades_old_source_link_snapshot_even_with_unchanged_export(self):
+        release = self.release
+        self.plan.update(snapshot=True, manifest=[], files_sha256={}, source_links_only=['86386', '86392'])
+        release.UPLOAD_PLAN.write_text(json.dumps(self.plan), encoding='utf-8')
+        with (patch.object(release, 'prepare', side_effect=self.prepare_latest) as prepare,
+              patch.object(release, 'read_snapshot', return_value=release.WORKING_EXPORT.read_bytes())):
+            self.assertEqual(release.publication_plan(self.publisher, latest=True), {'snapshot': True})
+        prepare.assert_called_once_with(self.publisher, require_all_pages=True, snapshot=True)
 
     def test_loeb_correction_keeps_institutional_creator_and_rights(self):
         item = dict(node='86544', collection='carnegie', title='William Loeb, Jr. to Samuel H. Church',
@@ -192,6 +244,74 @@ class ArchiveReleaseTests(unittest.TestCase):
                 release.release(self.publisher, self.args)
             stage.assert_not_called()
         self.publisher.transfer_batches.assert_not_called()
+
+    def test_verified_publish_bounds_cleanup_even_when_sftp_stalls(self):
+        release = self.release
+        self.plan.update(snapshot=True, archive_baseline_sha256=None)
+        release.UPLOAD_PLAN.write_text(json.dumps(self.plan), encoding='utf-8')
+        release.ARCHIVE_BASELINE.write_text(json.dumps({'files': ['previous']}), encoding='utf-8')
+        verified = dict(manifest_sha256=self.digest, transcribed_ids=['saved'])
+        output = StringIO()
+
+        def run(command, *, check, timeout=None):
+            self.assertTrue(check)
+            if command[1].endswith('verify_cmu_release.py'):
+                release.ARCHIVE_BASELINE.write_text(json.dumps(verified), encoding='utf-8')
+                return
+            self.assertEqual(command[2:], ['cleanup', '--automatic'])
+            self.assertIn('Publication complete. 6,101', output.getvalue())
+            self.assertEqual(timeout, 20)
+            with release.lock(release.WORK / 'website-release.lock'):
+                raise subprocess.TimeoutExpired(command, timeout)
+
+        with (
+            patch.dict(sys.modules, publish_webpage=self.publisher, requests=Mock()),
+            patch.object(release, 'stage_layout'),
+            patch.object(release, 'publisher_connection', return_value=('mock', {})),
+            patch.object(release, 'maintain', return_value=6101) as queue,
+            patch.object(release.subprocess, 'run', side_effect=run) as calls,
+            redirect_stdout(output),
+        ):
+            release.run_release(SimpleNamespace(action='publish', verify=True))
+        self.assertEqual(calls.call_count, 2)
+        queue.assert_called_once_with(release.WORK, release.SITE / release.SUBPAGE,
+                                      {'files': ['previous']}, verified, publish=False)
+        self.publisher.transfer_batches.assert_called_once()
+        self.assertIn('Run -Cleanup to resume', output.getvalue())
+        self.assertEqual(json.loads(release.ARCHIVE_BASELINE.read_bytes()), verified)
+
+    def test_verify_records_retirements_without_starting_cleanup(self):
+        release = self.release
+        release.UPLOAD_PLAN.write_text(json.dumps({'snapshot': True}), encoding='utf-8')
+        release.ARCHIVE_BASELINE.write_text(json.dumps({'transcribed_ids': []}), encoding='utf-8')
+        with (
+            patch.dict(sys.modules, publish_webpage=self.publisher),
+            patch.object(release.subprocess, 'run') as run,
+            patch.object(release, 'maintain', return_value=1) as queue,
+            patch.object(release, 'automatic_cleanup') as automatic,
+            redirect_stdout(StringIO()),
+        ):
+            release.run_release(SimpleNamespace(action='verify'))
+        run.assert_called_once()
+        self.assertTrue(run.call_args.args[0][1].endswith('verify_cmu_release.py'))
+        queue.assert_called_once()
+        self.assertFalse(queue.call_args.kwargs['publish'])
+        automatic.assert_not_called()
+        self.publisher.transfer_batches.assert_not_called()
+
+    def test_standalone_cleanup_uses_the_verified_release_without_an_upload_plan(self):
+        release = self.release
+        verified = dict(manifest_sha256=self.digest)
+        release.ARCHIVE_BASELINE.write_text(json.dumps(verified), encoding='utf-8')
+        with (
+            patch.dict(sys.modules, publish_webpage=None),
+            patch.object(release, 'maintain') as cleanup,
+            patch.object(release.subprocess, 'run') as run,
+        ):
+            release.run_release(SimpleNamespace(action='cleanup', automatic=False))
+        cleanup.assert_called_once_with(release.WORK, release.SITE / release.SUBPAGE, {}, verified,
+                                        publish=True, automatic=False)
+        run.assert_not_called()
 
     def test_latest_publish_replaces_an_already_verified_plan(self):
         release = self.release

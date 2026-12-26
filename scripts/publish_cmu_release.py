@@ -19,15 +19,16 @@ sys.path.insert(0, str(WORK))
 
 from correspondence.discovery import stable
 from correspondence.storage import Store, atomic_bytes, lock
-from scripts.cmu_collections import (COLLECTIONS, DUPLICATE_SOURCE_NODES, LEGACY_COLLECTIONS, LOEB_CREATOR_CORRECTION,
+from scripts.cmu_collections import (CARNEGIE_APPROVED_LETTERS, COLLECTIONS, DUPLICATE_SOURCE_NODES, LEGACY_COLLECTIONS,
+                                     LOEB_CREATOR_CORRECTION,
                                      LOEB_PRESIDENTIAL_RECORDS, carnegie_release_clearance,
-                                     catalogue_dates, source_manifest)
+                                     approved_carnegie_letter, catalogue_dates, source_manifest)
 from scripts.cmu_publication import build as build_archive
 from scripts.cmu_publication import verify_staged_export
 from scripts.cmu_data import ASSET, checked, load_records
 from scripts.cmu_duplicates import (decision_digest, duplicate_groups, duplicate_targets, project_reading,
                                     reading_digest, remap_images, summary_digest)
-from scripts.cmu_cleanup import maintain
+from scripts.cmu_cleanup import AUTO_SECONDS, maintain
 from scripts.cmu_reader import DIRECTORY, LETTERS, homepage_entry, reader_analytics, reader_index, reader_script
 
 from batch import all_records, filename_stem, item_pages, public_basis
@@ -53,8 +54,8 @@ MANIFEST = SUBPAGE + '/manifest.json'
 BASELINE = WORK / 'source' / 'live-catalogue-verified.json'
 ARCHIVE_BASELINE = WORK / 'source' / 'live-archive-verified.json'
 PINNED_ARCHIVE_MANIFEST = WORK / 'source' / 'scan-release-baseline.json'
-ATLAS_84 = 'https://ericlaslo.com/birds/atlas/?layer=paleontology-types&record=84'
-ATLAS_94 = 'https://ericlaslo.com/birds/atlas/?layer=paleontology-axial&record=94'
+ATLAS_84 = 'https://cmbirds.org/atlas/?layer=paleontology-types&record=84'
+ATLAS_94 = 'https://cmbirds.org/atlas/?layer=paleontology-axial&record=94'
 TYPE = {'86659': 'Placer claim location and certifications', '86664': 'Proof of labor',
         '86665': 'Placer claim location and transfer', '87142': 'Map', '87186': 'Map',
         '86658': 'Bill of lading', '87226': 'Annual report in letter form'}
@@ -192,6 +193,23 @@ def check_snapshot_scans(archive, record):
     actual = [tuple(scan.get(key) for key in fields) for scan in record.get('scans', []) if scan['status'] == 'ready']
     if not expected or actual != expected:
         raise ValueError(f'Snapshot scans do not match the archived page order for CMU item {archive["node"]}')
+
+
+def add_source_transcription(letter, archive, record):
+    """Attach approved page text to a public catalogue entry without staging scans."""
+    if not approved_carnegie_letter(archive) or record.get('execution') != 'complete':
+        return
+    check_snapshot_scans(archive, record)
+    images = [page['image_id'] for page in archive['pages']]
+    if (letter['scans'] or letter['letter_id'] != archive['catalogue_id']
+            or record['letter_id'] != letter['letter_id']
+            or [page['image_id'] for page in record['pages']] != images
+            or [scan['image_id'] for scan in record['scans']] != images):
+        raise ValueError(f"Source transcription does not match CMU item {archive['node']}")
+    pages = [dict(image_id=p['image_id'], status=p['status'], text=p['text'],
+                  annotations=[dict(kind=a['kind'], text=a['text']) for a in p.get('annotations', [])])
+             for p in record['pages']]
+    letter.update(pages=pages, execution='complete', transcription_review=record['transcription_review'])
 
 
 def read_snapshot():
@@ -447,7 +465,7 @@ def prepare(reader, *, require_all_pages=False, snapshot=False, include_collecti
     expected_pages = sum(len(archive['pages']) for archive in archives if str(archive['node']) not in restricted)
     if any(not item.get('source_archive_id') or item.get('inventory_error') for item in archives):
         raise ValueError('Resolve source identity and manifest errors before preparing the archive release')
-    transfers = {}
+    transfers, source_records = {}, {}
     for archive in archives:
         if snapshot:
             identifier = issued_ids.get(archive['node'])
@@ -473,6 +491,7 @@ def prepare(reader, *, require_all_pages=False, snapshot=False, include_collecti
             add_duplicate_sources(citation, group, sources)
         if node in restricted:
             citation.update(source_scan_pages=len(archive_pages(archive)), scan_access='source')
+            source_records[identifier] = archive
         elif current.get('execution') == 'complete':
             row = deepcopy(current)
         else:
@@ -518,7 +537,12 @@ def prepare(reader, *, require_all_pages=False, snapshot=False, include_collecti
     new_paths = set()
     letters = [letter for folder in data['folders'] for letter in folder['letters']]
     for letter in letters:
-        letter['archive_source'] = citations[letter['letter_id']]
+        identifier = letter['letter_id']
+        letter['archive_source'] = citations[identifier]
+        if identifier in source_records:
+            add_source_transcription(letter, source_records[identifier], records.get(identifier, {}))
+            if letter['pages']:
+                include_text.add(identifier)
         for scan in letter['scans']:
             if old_scans.get(scan['path']) != scan.get('revision'):
                 new_paths.add(reader.SCANS + scan['path'])
@@ -555,6 +579,7 @@ def prepare(reader, *, require_all_pages=False, snapshot=False, include_collecti
                        exported_at=export.get('exported_at'),
                        collections=list(collection_keys), records=manifest['records'], scans=manifest['pages'],
                        source_links_only=sorted(restricted), aliases=aliases,
+                       source_transcriptions=sorted(source_records.keys() & include_text),
                        duplicate_decisions=decision_digest(WORK.parent) if 'carnegie' in collection_keys else None))
     print(f'Prepared {len(new_entries)} source records, {len(include_text)} transcripts, and {len(scans)} JPEGs. '
           f'{len(new_paths)} new JPEGs and {len(new_archive_files)} new archive JSON files. '
@@ -568,15 +593,36 @@ def verify_release(*, publish=False):
     if plan.get('scan_only'):
         command.append('--scan-only')
     subprocess.run(command, check=True)
-    maintain(WORK, SITE / SUBPAGE, previous, read(ARCHIVE_BASELINE), publish=publish)
+    verified = read(ARCHIVE_BASELINE)
+    print(f"Archive verification complete. The index contains {len(verified['transcribed_ids']):,} transcriptions.",
+          flush=True)
+    due = maintain(WORK, SITE / SUBPAGE, previous, verified, publish=False)
     if not plan.get('snapshot'):
+        print('Refreshing the local collection manifest.', flush=True)
         subprocess.run([sys.executable, str(WORK / 'batch.py'), 'manifest'], check=True)
+    if publish:
+        print(f'Publication complete. {due:,} archive JSON {"file" if due == 1 else "files"} due for cleanup.',
+              flush=True)
+        return due
+
+
+def automatic_cleanup():
+    # A channel timeout alone cannot bound connection setup or a series of slow SFTP reads.
+    print(f'Starting a short cleanup pass (about {AUTO_SECONDS} seconds).', flush=True)
+    try:
+        subprocess.run([sys.executable, str(PROJECT / 'scripts/publish_cmu_release.py'), 'cleanup', '--automatic'],
+                       check=True, timeout=AUTO_SECONDS + 10)
+    except subprocess.TimeoutExpired:
+        print('Automatic cleanup timed out. The publication is verified. Run -Cleanup to resume.', flush=True)
+    except subprocess.CalledProcessError:
+        print('Automatic cleanup stopped. The publication is verified. Check the error before retrying -Cleanup.',
+              flush=True)
 
 
 def live_archive_digest():
     import requests
 
-    response = requests.get('https://ericlaslo.com/birds/' + MANIFEST,
+    response = requests.get('https://cmbirds.org/' + MANIFEST,
                             headers={'Cache-Control': 'no-cache'}, timeout=20)
     response.raise_for_status()
     return sha256(response.content).hexdigest()
@@ -592,7 +638,10 @@ def publication_plan(publisher, latest):
     target = plan.get('files_sha256', {}).get(MANIFEST)
     if plan and not (target and target == baseline):
         # An explicitly prepared full or scan-only release can introduce new scans or collections.
-        if not plan.get('snapshot') or sha256(read_snapshot()).hexdigest() == plan['export_sha256']:
+        # A snapshot prepared before text-only publication may have the same export hash.
+        old_projection = ('source_transcriptions' not in plan and
+                          CARNEGIE_APPROVED_LETTERS.keys() & set(plan.get('source_links_only', ())))
+        if not plan.get('snapshot') or (not old_projection and sha256(read_snapshot()).hexdigest() == plan['export_sha256']):
             return plan
         if target:
             live = live_archive_digest()
@@ -663,7 +712,7 @@ def release(publisher, args):
         if args.action == 'publish':
             import requests
             if plan['catalogue']:
-                live_response = requests.get('https://ericlaslo.com/birds/' + publisher.CATALOGUE,
+                live_response = requests.get('https://cmbirds.org/' + publisher.CATALOGUE,
                                              headers={'Cache-Control': 'no-cache'}, timeout=20)
                 live_response.raise_for_status()
                 if sha256(live_response.content).hexdigest() not in {plan['baseline_sha256'], plan['files_sha256'][publisher.CATALOGUE]}:
@@ -673,7 +722,7 @@ def release(publisher, args):
                 if live_archive_digest() not in {previous_digest, plan['files_sha256'].get(MANIFEST)}:
                     raise ValueError('The live archive manifest changed after staging')
             if not plan.get('snapshot'):
-                home = requests.get('https://ericlaslo.com/birds/', headers={'Cache-Control': 'no-cache'}, timeout=20)
+                home = requests.get('https://cmbirds.org/', headers={'Cache-Control': 'no-cache'}, timeout=20)
                 home.raise_for_status()
                 original_homepage = home.content.decode('utf-8')
                 updated_homepage = homepage_entry(original_homepage, plan.get('collections', LEGACY_COLLECTIONS),
@@ -691,18 +740,32 @@ def release(publisher, args):
         publisher.transfer_batches(SITE, [(label, paths) for label, paths in batches if paths],
                                    args.action == 'dry-run', command, publisher.DESTINATION, env)
         if homepage:
-            current = requests.get('https://ericlaslo.com/birds/', headers={'Cache-Control': 'no-cache'}, timeout=20)
+            current = requests.get('https://cmbirds.org/', headers={'Cache-Control': 'no-cache'}, timeout=20)
             current.raise_for_status()
             if current.content != home.content:
                 raise ValueError('The homepage changed during publication. The archive is live. Reconcile its homepage links in the website project.')
             publisher.transfer_batches(SITE, [('Homepage archive entry', homepage)], False, command, publisher.DESTINATION, env)
         if args.verify:
-            verify_release(publish=True)
+            return verify_release(publish=True)
+
+
+def run_release(args):
+    with lock(WORK / 'website-release.lock'):
+        if args.action == 'cleanup':
+            maintain(WORK, SITE / SUBPAGE, {}, read(ARCHIVE_BASELINE), publish=True, automatic=args.automatic)
+            return
+        import publish_webpage as publisher
+        due = release(publisher, args)
+    # The cleanup process takes the same lock and rechecks the current verified inventory.
+    if args.action == 'publish' and due:
+        automatic_cleanup()
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['prepare', 'dry-run', 'publish', 'verify', 'prepare-layout', 'publish-layout'])
+    parser.add_argument('action', choices=['prepare', 'dry-run', 'publish', 'verify', 'prepare-layout', 'publish-layout',
+                                           'cleanup'])
+    parser.add_argument('--automatic', action='store_true', help='Limit cleanup time after publication')
     parser.add_argument('--require-all-pages', action='store_true')
     parser.add_argument('--snapshot', action='store_true', help='Stage completed readings during transcription')
     parser.add_argument('--scan-only', action='store_true', help='Append scan access to the verified public archive')
@@ -711,6 +774,8 @@ if __name__ == '__main__':
     parser.add_argument('--verify', action='store_true', help='Verify before releasing the publication lock')
     parser.add_argument('--latest', action='store_true', help='Prepare the latest saved transcription export for publication')
     args = parser.parse_args()
+    if args.automatic and args.action != 'cleanup':
+        parser.error('--automatic requires cleanup')
     if args.snapshot and args.action != 'prepare':
         parser.error('--snapshot requires prepare')
     if args.scan_only and (args.action != 'prepare' or args.snapshot or not args.include_collection):
@@ -722,7 +787,4 @@ if __name__ == '__main__':
     if args.latest and args.action != 'publish':
         parser.error('--latest requires publish')
     sys.path.insert(0, str(WEBSITE))
-    import publish_webpage as publisher
-
-    with lock(WORK / 'website-release.lock'):
-        release(publisher, args)
+    run_release(args)

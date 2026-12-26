@@ -16,14 +16,15 @@ import requests
 
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT))
-from scripts.cmu_collections import COLLECTIONS, DUPLICATE_SOURCE_NODES, LEGACY_COLLECTIONS, source_manifest
+from scripts.cmu_collections import (CARNEGIE_APPROVED_LETTERS, COLLECTIONS, DUPLICATE_SOURCE_NODES,
+                                     LEGACY_COLLECTIONS, approved_carnegie_letter, source_manifest)
 from scripts.cmu_reader import DIRECTORY, LETTERS
 from scripts.cmu_data import checked as local_json, inventory, bucket
 
 WORK = PROJECT / 'local' / 'cmu-diplodocus-douglass'
-SITE = 'https://ericlaslo.com'
-ARCHIVE = f'/birds/{DIRECTORY}/'
-FOLDERS = f'/birds/{LETTERS}/'
+SITE = 'https://cmbirds.org'
+ARCHIVE = f'/{DIRECTORY}/'
+FOLDERS = f'/{LETTERS}/'
 SESSION = requests.Session()
 
 
@@ -112,6 +113,9 @@ if __name__ == '__main__':
                     expected_pages[key] += len(record['pages'])
     assert len(rows) == len({row['id'] for row in rows}) == manifest['records']
     assert Counter(row['collection'] for row in rows) == expected_rows
+    if 'source_transcriptions' in plan:
+        assert {row['id'] for row in rows if str(row['node']) in source_only and row['has_text']} == set(
+            plan['source_transcriptions'])
     postings_file = directory['terms'][bucket('di')]
     assert checked(postings_file, fetch(ARCHIVE + postings_file).content).get('diplodocus')
     archive_files = inventory(manifest, directory, rows)
@@ -125,6 +129,7 @@ if __name__ == '__main__':
 
     direct = ['ltr_c96bfb206c5e5c608ec2f1416426d2e8']
     representative = {86601, 86647, 86654, 86657, 86658, 86659, 86663, 87186, 87226, 87731, 87736}
+    representative.update(map(int, CARNEGIE_APPROVED_LETTERS))
     for key in manifest['collections'].keys() - set(LEGACY_COLLECTIONS):
         nodes = sorted((node for collection, node in additional_sources if collection == key), key=str)
         representative.update((nodes[0], nodes[len(nodes) // 2], nodes[-1]))
@@ -137,7 +142,7 @@ if __name__ == '__main__':
         path = row['file']
         node = row['node']
         collection = row['collection']
-        if node in representative:
+        if node in representative or (str(node) in source_only and row['has_text']):
             assert fetch(ARCHIVE + path).content == (archive / path).read_bytes()
             direct.append(row['id'])
         entry = packed(path)[row['id']]
@@ -160,7 +165,11 @@ if __name__ == '__main__':
         if args.scan_only and collection in plan['scan_only']:
             assert not letter['pages']
         if letter['pages']:
-            assert [page['image_id'] for page in letter['pages']] == [scan['image_id'] for scan in letter['scans']]
+            expected_images = letter['scans']
+            if str(node) in source_only:
+                assert approved_carnegie_letter(source) and source['catalogue_id'] == row['id']
+                expected_images = source['pages']
+            assert [page['image_id'] for page in letter['pages']] == [scan['image_id'] for scan in expected_images]
         for position, scan in enumerate(letter['scans'], 1):
             assert scan['order'] == position
             receipt = (source['pages'][position - 1] if collection not in LEGACY_COLLECTIONS else
@@ -169,7 +178,7 @@ if __name__ == '__main__':
                 COLLECTIONS[collection]['batch'] + '/' + Path(receipt['drive_path']).name)
             assert scan['path'] == relative and scan['revision'] == receipt['sha256']
             if node in representative:
-                response = fetch('/birds/scans/Correspondence/' + quote(scan['path'], safe='/'))
+                response = fetch('/scans/Correspondence/' + quote(scan['path'], safe='/'))
                 assert response.headers['Content-Type'].startswith('image/jpeg')
                 assert sha256(response.content).hexdigest() == scan['revision']
                 verified_pages += 1
@@ -193,7 +202,7 @@ if __name__ == '__main__':
         print('Verified direct record', identifier, response.status_code)
     landing = fetch(FOLDERS)
     assert landing.url.startswith(SITE + FOLDERS) and 'id="archive-search"' not in landing.text
-    homepage = fetch('/birds/').text
+    homepage = fetch('/').text
     assert all(f'./{DIRECTORY}/?collection={collection}' in homepage
                for collection in ('diplodocus', 'douglass'))
     if args.scan_only:
@@ -213,7 +222,7 @@ if __name__ == '__main__':
             archive_layout.append('touch-icon.png')
         for filename in (f'{LETTERS}/index.html', f'{LETTERS}/reader.js',
                          *(f'{DIRECTORY}/{name}' for name in archive_layout)):
-            url = '/birds/' + (filename.removesuffix('index.html') if filename.endswith('/index.html') else filename)
+            url = '/' + (filename.removesuffix('index.html') if filename.endswith('/index.html') else filename)
             payload = fetch(url).content
             assert payload == (staged / filename).read_bytes(), filename
             layout[filename] = sha256(payload).hexdigest()

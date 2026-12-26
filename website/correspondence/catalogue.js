@@ -169,7 +169,7 @@ function filtered(s,index,choices,counts){
   if(s.language!=='all'&&!languages.includes(language))return false
   if(s.year!=='all'&&(year||'undated')!==s.year)return false
   if(!matchesDocumentType(s.type,types[type],flags))return false
-  if(s.view==='source'&&(flags&2)||s.view==='text'&&(flags&3)!==3||s.view==='scans'&&(flags&3)!==2)return false
+  if(s.view==='source'&&(flags&2)||s.view==='text'&&!(flags&1)||s.view==='scans'&&(flags&3)!==2)return false
   if(s.start!=='all'&&year<s.start||s.end!=='all'&&(!year||year>s.end))return false
   if(s.period==='undated'&&year||s.period==='before'&&(!year||year>='1899')||
      s.period==='after'&&year<'1901'||s.period==='wyoming'&&year!=='1899'&&year!=='1900')return false
@@ -944,7 +944,7 @@ function credit(){
  <h3>Research and illustration credits</h3>
  <p>Quarry selections draw on Kenneth Carpenter’s ${ext(paper,'2013 study of the Carnegie Quarry')} and ${ext(landPaper,'2018 history of Dinosaur National Monument')}. The specimen identification also draws on ${ext(book,'Taylor (2022)')}.</p>
  <p>Header bird from Mark Catesby, <em>The Purple Jack Daw</em>, National Gallery of Art, 1973.26.20.</p>
- <p><a href="mailto:ERL67@pitt.edu">ERL67@pitt.edu</a></p></div>`)
+ <p><bird-contact></bird-contact></p></div>`)
 }
 
 function readAction(r){
@@ -952,7 +952,7 @@ function readAction(r){
 }
 function readingNote(r){
  const n=r.item.scans
- if(!n)return 'Scans at source'
+ if(!n)return r.item.has_text?'Transcribed · Scans at source':'Scans at source'
  return (n===1?'1 page':n+' pages')+(r.item.has_text?' · Transcribed':' · Scans only')
 }
 function row(r){
@@ -1490,7 +1490,7 @@ function toolbar(){
  <div class="hitControls" hidden>${iconBtn('before','up','Previous match')+iconBtn('after','down','Next match')+iconBtn('clear','close','Clear search')}</div></div>
  <div class="toolsGroup">
  ${iconBtn('find','search',findLabel,'findMobile','aria-expanded="false" aria-controls="inside"')}
- <div class="paneChoices" role="group" aria-label="View">${[['both','Both'],['scan','Scan'],...(full?[['text','Text']]:[])].map(([op,label])=>`<button data-pane="${op}" aria-pressed="${V.pane===op}">${label}</button>`).join('')}</div></div>
+ ${opened.externalScans?'':`<div class="paneChoices" role="group" aria-label="View">${[['both','Both'],['scan','Scan'],...(full?[['text','Text']]:[])].map(([op,label])=>`<button data-pane="${op}" aria-pressed="${V.pane===op}">${label}</button>`).join('')}</div>`}</div>
  </div></div>`
 }
 function scanTools(i,large=false){
@@ -1525,7 +1525,7 @@ function toPublication(d){
   if(english>0)translations.unshift(...translations.splice(english,1))
   return {image:scanURL(scan),status:page?.status||'',scanStatus:scan?.status||'',text:page?.text||'',annotations:page?.annotations||[],translations}
  })
- return {letter:l,source:a,count:pages.length||a.source_scan_pages||0,pages,
+ return {letter:l,source:a,count:pages.length||a.source_scan_pages||0,pages,externalScans:a.scan_access==='source',
   hasText:pages.some(p=>p.text||p.annotations.length||p.translations.length),hasScan:pages.some(p=>p.image)}
 }
 function imagePane(i){
@@ -1619,10 +1619,10 @@ function layout(){
  const context=opened.hasText&&specimenRef[r.id]
  return `${topNav()}${hero()}${pages().length?toolbar():''}
  <div class="rwrap">
- ${!pages().length?`<div class="refInfo"><h2>Scans at the source</h2><p>View the original pages in the holding archive.</p>${sourceLinks(r,a)}</div>`:''}
+ ${opened.externalScans||!pages().length?`<div class="refInfo"><h2>Scans at the source</h2><p>View the original pages in the holding archive.</p>${sourceLinks(r,a)}</div>`:''}
  ${context?`<div class="refInfo">${spec1(r)}</div>`:''}
  ${pages().map((p,i)=>`<section class="pair ${!both||!opened.hasText&&i?'scanOnly':''}" data-idx="${i}" aria-label="Page ${i+1}">
-  ${scanColumn(p,i)}
+  ${opened.externalScans?'':scanColumn(p,i)}
   ${opened.hasText?`<div class="textPart">${textHeading(i)}${textPane(i)}</div>`:i===0&&summaryNotes?`<div class="textPart"><div class="sectHead"><h2>Reading notes</h2></div><div class="paperText notes" data-n="0">${shortNotes()}</div></div>`:''}
  </section>`).join('')}
  ${opened.letter.notes?.length?`<section class="infoNote"><h2>Separate notes</h2>${opened.letter.notes.map(n=>`<p>${esc(n)}</p>`).join('')}</section>`:''}
@@ -1678,9 +1678,9 @@ async function startReader(id,push=true,restore=0,calendarSource,direction){
  contextRows=context
  opened=toPublication(d)
  readerOn=true
- Object.assign(V,{key:r.id,idx:0,pane:'both',query:'',match:0,zoom:{},translated:false})
+ Object.assign(V,{key:r.id,idx:0,pane:opened.externalScans?'text':'both',query:'',match:0,zoom:{},translated:false})
  document.body.classList.add('hasReader');$('#explorer').hidden=true
- G.hidden=false;G.dataset.pane='both'
+ G.hidden=false;G.dataset.pane=V.pane
  document.title=plainName(record())+' · '+fmt(record())+' · Correspondence'
  closeBio()
  G.innerHTML=layout()
@@ -1984,7 +1984,7 @@ document.addEventListener('keydown',e=>{
    if(!small())G.focus({preventScroll:true})
    return
   }
-  if(V.pane!=='both')return pane('both')
+  if(!opened.externalScans&&V.pane!=='both')return pane('both')
   return backToList()
  }
  if(e.target.id==='inside'&&e.key==='Enter'){e.preventDefault();return doOp(e.shiftKey?'before':'after')}

@@ -5,10 +5,10 @@ GoatCounter paths, both publishers and both hosting configurations have been upd
 The two domains serve the same files under `public_html/birds/`. Keep links relative
 to the page so readers stay on the domain they opened.
 
-| Destination | ericlaslo.com | cmbirds.org |
-| --- | --- | --- |
-| Explorer and Page Pairs | [Open archive](https://ericlaslo.com/birds/correspondence/) | [Open archive](https://cmbirds.org/correspondence/) |
-| Original letter folders | [Open folders](https://ericlaslo.com/birds/correspondence/letters/) | [Open folders](https://cmbirds.org/correspondence/letters/) |
+| Destination | cmbirds.org |
+| --- | --- |
+| Explorer and Page Pairs | [Open archive](https://cmbirds.org/correspondence/) |
+| Original letter folders | [Open folders](https://cmbirds.org/correspondence/letters/) |
 
 ## Links from the Bird Projects index
 
@@ -28,7 +28,7 @@ searches the original folders at `../correspondence/letters/?q=…`.
 
 ## Release responsibilities
 
-- **ericlaslo-website** owns the index, shared assets, ORNIS links, routing and
+- **website** owns the index, shared assets, ORNIS links, routing and
   original reader templates in `dist/correspondence/letters/`. The website’s
   `--web-only` command protects both reader trees. Its `--correspondence` command
   publishes the original letters’ catalogue and scans. The compatibility command

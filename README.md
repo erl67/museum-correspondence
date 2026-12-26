@@ -13,8 +13,8 @@ remain separate.
 The Python command line processes the working collection on Google Drive. The public website
 serves mirrored copies of the scans and transcription outputs. The former Google Apps Script
 viewer is retained as a reference. Explore the collections on
-[ericlaslo.com](https://ericlaslo.com/birds/correspondence/) or [cmbirds.org](https://cmbirds.org/correspondence/).
-The [original letter folders](https://ericlaslo.com/birds/correspondence/letters/) keep their separate reader.
+[cmbirds.org](https://cmbirds.org/correspondence/).
+The [original letter folders](https://cmbirds.org/correspondence/letters/) keep their separate reader.
 In Explorer, **Explore by date** opens a continuous calendar for the selected collections.
 Remove individual filters and selected names with their chips. **Clear all filters** shows the whole selected collection.
 Hover over or tap a colored day to preview a record, then select the preview to read it.
@@ -105,11 +105,17 @@ output cap on the next run. See the [CMU guide](docs/cmu/README.md#run-or-inspec
 for configuration, retries, and where to find the exact prompt from a past attempt.
 Use `-Collection carnegie` to select the Andrew Carnegie intake after it joins the working inventory.
 The [intake guide](docs/cmu/andrew-carnegie.md) covers staging and the handoff to the shared queue.
+The Beatty and Franks letters of April 18–19, 1907 are approved for display
+with all three scans and their searchable transcriptions.
 
-Read the [CMU archive](https://ericlaslo.com/birds/correspondence/) or
+Read the [CMU archive](https://cmbirds.org/correspondence/) or
 see the [website release workflow](docs/outputs.md#correspondence-explorer).
 Run `scripts/Publish-CmuBatch.ps1 -PublishAll` to publish the latest completed readings and
-current reader layout together.
+current reader layout together. **Publication complete** means the release passed its
+website checks. The publisher then spends a short time cleaning up old archive JSON.
+For a large backlog, `scripts/Publish-CmuBatch.ps1 -Cleanup` resumes removal of
+[superseded files](docs/cmu/archive-data.md#release-maintenance) without another upload.
+
 Under **Filters**, open **Sender** or **Recipient** and check the name variants
 to include. Clear either field there, then select **Apply filters**.
 The [Index of correspondents](docs/cmu/archive-data.md#index-of-correspondents)
@@ -331,7 +337,7 @@ unresolved. Shared subject matter alone does not establish a reply.
 
 Use **Copy link** in the Explorer or **Copy letter link** in the original reader.
 The link keeps the visitor’s domain and the full archival ID. It omits search terms and filters.
-For example, open the [November 5, 1903 letter](https://ericlaslo.com/birds/correspondence/letters/?letter=ltr_c96bfb206c5e5c608ec2f1416426d2e8).
+For example, open the [November 5, 1903 letter](https://cmbirds.org/correspondence/letters/?letter=ltr_c96bfb206c5e5c608ec2f1416426d2e8).
 
 `G:\My Drive\Correspondence` remains the main working directory for new scans, transcription,
 and generated working copies. The public website reads files mirrored to its own hosting.

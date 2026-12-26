@@ -70,6 +70,8 @@ choices. Regular release preparation adds a reconciled collection with `-Include
 and uses its prepared source inventory to check expected pages. The scan-only release uses the
 verified public baseline and the Carnegie scan receipts. The intake guide records the source
 rights, approved POWER Library scans and corrected Loeb attribution.
+The owner approved hosting the scans and transcriptions of CMU 86386 and 86392.
+The release verifier checks all three scans and both direct record links.
 Record reviewed matches of complete scan sequences in the local
 [Carnegie duplicate decisions](cmu/andrew-carnegie.md#consolidating-complete-copies).
 The publisher uses these decisions for the public listing, earlier Explorer links and any
@@ -77,8 +79,8 @@ selected alternate reading. The queue uses the same decisions to avoid transcrib
 
 ### Public website mirror — 2026-12-17
 
-[Correspondence Explorer](https://ericlaslo.com/birds/correspondence/) serves the archive.
-The [original reader](https://ericlaslo.com/birds/correspondence/letters/) keeps the Smith and
+[Correspondence Explorer](https://cmbirds.org/correspondence/) serves the archive.
+The [original reader](https://cmbirds.org/correspondence/letters/) keeps the Smith and
 Shufeldt folders. Both use the same relative paths from [cmbirds.org](https://cmbirds.org/).
 Read the [Bird Projects handoff](bird-projects-handoff.md) before changing URLs, release
 ownership, analytics or hosting rules. The live move preserved the release manifest,
@@ -88,8 +90,10 @@ The version 2 [archive data release](cmu/archive-data.md) uses content-addressed
 record groups, prepared first pages and ID, filter and text indexes. It preserves
 the published export, including the original letter catalogue and all page references.
 Use the current website publisher and this checkout together. Data preparation
-requires Node.js. A verified publication can retire superseded data after seven days.
-Only generated archive JSON is eligible. The transcriber and its durable export
+requires Node.js. After verification the publisher allows up to 20 seconds for
+automatic cleanup. Only generated archive JSON unused for seven days is eligible.
+Use `scripts/Publish-CmuBatch.ps1 -Cleanup` to resume a large backlog under the
+publication lock without another upload. The transcriber and its durable export
 continue to work independently of the public storage format.
 
 The website hosts mirrored files. Google Drive and the Apps Script viewer have been superseded for public reading.

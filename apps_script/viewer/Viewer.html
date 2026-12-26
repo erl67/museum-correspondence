@@ -110,6 +110,7 @@
       .panel { padding: 20px; }
     }
   </style>
+  <script src="https://cmbirds.org/assets/contact.js" defer></script>
 </head>
 <body data-letter="<?= letterId ?>" data-folder="<?= folder ?>" data-query="<?= query ?>"
   data-open-folders="<?= openFolders ?>" data-url="<?= appUrl ?>">
@@ -119,7 +120,7 @@
   <aside class="deprecation-notice" aria-label="Viewer deprecation notice">
     <p><strong>The Google Apps Script version of the Correspondence Viewer is deprecated.</strong></p>
     <p>The new reader shows the same catalogue records, transcriptions, and scans and loads much faster.</p>
-    <a href="https://ericlaslo.com/birds/correspondence/letters/" target="_top">Open the new Letter Reader &rarr;</a>
+    <a href="https://cmbirds.org/correspondence/letters/" target="_top">Open the new Letter Reader &rarr;</a>
   </aside>
   <p id="initial-error" role="alert"><?= error ?></p>
   <p id="message" role="status" aria-live="polite"></p>
@@ -140,14 +141,14 @@
   <footer class="site-footer">
     <p class="footer-links">
       <a href="https://github.com/erl67/museum-correspondence" target="_blank" rel="noopener noreferrer">Source code on GitHub</a>
-      <span>Contact: <a href="mailto:ERL67@pitt.edu">ERL67@pitt.edu</a></span>
-      <a href="https://ericlaslo.com/birds">ericlaslo.com/birds</a>
+      <span>Contact: <bird-contact><noscript><a href="https://cmbirds.org/#contact">Project contact</a></noscript></bird-contact></span>
+      <a href="https://cmbirds.org/">cmbirds.org</a>
     </p>
     <p>This is an unofficial, independently created and maintained website. It is not owned, operated, sponsored, or endorsed by Carnegie Museums of Pittsburgh or Carnegie Museum of Natural History (CMNH). The content presented here is independently maintained and does not represent official museum communications or institutional positions.</p>
   </footer>
   <script>
     'use strict';
-    const PUBLIC_LETTER_BASE_URL = 'https://ericlaslo.com/birds/correspondence/letters/?letter=';
+    const PUBLIC_LETTER_BASE_URL = 'https://cmbirds.org/correspondence/letters/?letter=';
     function element(tag, text, parent, className) {
       const node = document.createElement(tag);
       if (text !== undefined && text !== null) node.textContent = String(text);
