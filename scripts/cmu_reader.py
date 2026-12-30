@@ -31,6 +31,13 @@ def replace_once(text, original, replacement):
 
 
 def reader_script(text):
+    requested = "  const requestedFolder = result.folders.find(folder => folder.name === parameters.get('folder'));"
+    text = replace_once(text, requested, requested + '''
+  const described = requestedFolder?.name || (openFolders.length === 1 && openFolders[0]);
+  if (described) {
+    document.querySelector('meta[name="description"]').content =
+      'Browse the ' + folderLabel(described) + ' correspondence folder. Read the letters in date order with their original scans and transcriptions.';
+  }''')
     text = replace_once(text, 'function openLetter(id) {', 'async function openLetter(id) {')
     text = replace_once(text, "    window.CMBirdsAnalytics?.record(document.getElementById('record'));",
                         "    window.CMBirdsAnalytics?.page('/birds/correspondence/letters/');\n"
@@ -95,7 +102,7 @@ def reader_index(text, collection_keys=LEGACY_COLLECTIONS, in_progress=()):
     if count != 1:
         raise ValueError('The website reader must load the shared analytics script exactly once.')
     text = replace_once(text, '<script src="./reader.js?',
-                        '<script src="../archive-data.js?v=12" defer></script>\n  <script src="./reader.js?archive=2&amp;')
+                        '<script src="../archive-data.js?v=12" defer></script>\n  <script src="./reader.js?archive=3&amp;')
     return replace_once(text, '<link rel="stylesheet" href="../../assets/birds.css">',
                         '<link rel="apple-touch-icon" href="../touch-icon.png?v=2" sizes="180x180">\n'
                         '  <link rel="stylesheet" href="../../assets/birds.css">\n'

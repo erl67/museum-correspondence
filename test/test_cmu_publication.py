@@ -85,7 +85,7 @@ class ArchivePublicationTests(unittest.TestCase):
         self.assertIn('src="../analytics.js?v=4"', page)
         self.assertIn('rel="apple-touch-icon" href="../touch-icon.png?v=2" sizes="180x180"', page)
         self.assertNotIn('../../assets/analytics.js', page)
-        self.assertIn('src="./reader.js?archive=2&amp;v=12"', page)
+        self.assertIn('src="./reader.js?archive=3&amp;v=12"', page)
         with self.assertRaisesRegex(ValueError, 'analytics script exactly once'):
             reader_index(template.replace('assets/analytics.js', 'assets/other.js'))
 

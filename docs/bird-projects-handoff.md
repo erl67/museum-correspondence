@@ -30,11 +30,12 @@ searches the original folders at `../correspondence/letters/?q=…`.
 
 - **website** owns the index, shared assets, ORNIS links, routing and
   original reader templates in `dist/correspondence/letters/`. The website’s
-  `--web-only` command protects both reader trees. Its `--correspondence` command
+  `--web-only` command protects both reader trees while allowing targeted search
+  metadata updates on the three public entry pages. Its `--correspondence` command
   publishes the original letters’ catalogue and scans. The compatibility command
   `publish_correspondence.py` uses the same publisher.
 - **museum-correspondence** owns [Explorer sources](../website/correspondence/).
-  [Publish-CmuBatch.ps1](../scripts/Publish-CmuBatch.ps1) builds both hosted pages,
+  [Publish-CmuBatch.ps1](../scripts/Publish-CmuBatch.ps1) builds all three hosted pages,
   the original reader’s archive navigation and the collection analytics module
   using the current website checkout. See [publication options](outputs.md#correspondence-explorer).
   The local batch directory keeps its historical name. Use the updated checkouts
@@ -47,6 +48,21 @@ searches the original folders at `../correspondence/letters/?q=…`.
 - The scan tree remains at `scans/Correspondence/`. No Atlas, Drive or Apps Script
   deployment is part of this move. The archived Apps Script source points to the
   website because it runs on a separate origin.
+
+**The website and correspondence publishers can run independently in either order.**
+The website owns `discovery_publish.metadata`, `dist/assets/discovery.js` and whole-site
+sitemap generation in `discovery.py`. Correspondence uses that same transformation and
+ships the exact script with every reader layout. Both publishers leave a corrected
+entry page unchanged when applying the metadata rules again. Publish the website on its
+normal schedule to include new URLs in the complete sitemaps.
+
+The shared script creates one canonical link for each Explorer or historical reader
+view. It prefers `https://cmbirds.org/` on both the root and `/birds/` layouts.
+Explorer supplies collection and record titles and descriptions, and uses published
+manifest keys to extend that link for future collections. Public People and biography
+views share the single static `/correspondence/people.html` canonical. Open Graph
+titles retain the source page titles. The host’s secondary-domain `X-Robots-Tag`
+exclusion remains in effect. This workflow only processes public reader pages.
 
 ## Saved bookmarks
 

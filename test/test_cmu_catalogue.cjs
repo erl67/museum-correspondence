@@ -21,14 +21,22 @@ const missing = catalogueEntry({collection: 'douglass', date: '1909', genre: 'Ma
 const defaults = {collection: ['diplodocus', 'douglass'], sender: [], recipient: [], year: 'all',
   period: 'all', type: 'all', language: 'all'};
 
-test('the public reader identifies the preferred entry page before scripts run', () => {
+test('public templates use one canonical strategy per page and matching Open Graph titles', () => {
   const html = fs.readFileSync(path.join(directory, 'index.html'), 'utf8');
-  assert.ok(html.includes('<link rel="canonical" href="https://cmbirds.org/correspondence/">'));
+  assert.doesNotMatch(html, /rel="canonical"/i);
+  assert.equal(html.match(/src="\.\.\/assets\/discovery\.js\?v=\d+"/g).length, 1);
   assert.ok(html.includes('<link rel="describedby" href="https://cmbirds.org/llms.txt">'));
   assert.match(html, /<meta name="description" content="[^"]*CMNH/);
   assert.match(html, /<title>[^<]*Correspondence Archive/);
   assert.doesNotMatch(html, /noindex|nofollow|<div id="explorer"[^>]*hidden/i);
-  assert.match(fs.readFileSync(path.join(directory, 'people.html'), 'utf8'), /noindex/);
+  const people = fs.readFileSync(path.join(directory, 'people.html'), 'utf8');
+  assert.ok(people.includes('<link rel="canonical" href="https://cmbirds.org/correspondence/people.html">'));
+  assert.doesNotMatch(people, /assets\/discovery\.js/);
+  for (const page of [html,people]) {
+    assert.doesNotMatch(page, /noindex|nofollow|noarchive/i);
+    assert.deepEqual([...page.matchAll(/<meta property="og:title" content="([^"]+)">/g)].map(m=>m[1]),
+      [page.match(/<title>([^<]+)<\/title>/)[1]]);
+  }
 });
 
 test('named archives use indexed senders and recipients and preserve explicit searches', () => {
@@ -448,6 +456,18 @@ test('the full record summary replaces the browse preview and catalogue title', 
 test('the selected editorial summary takes precedence over the saved summary', () => {
   const record = {editorialSummary: 'An editorial summary.', summary: 'Browse description.'};
   assert.equal(recordSummary(record, {summary: 'A summary in the record.'}), record.editorialSummary);
+});
+
+test('the public description distinguishes separate copies with the same summary and date', () => {
+  const letter = {summary:'Thanks for sending the article.'};
+  const record = {collection:'Andrew Carnegie',item:{node:'123',date:'11 May 1912',display_title:'Carnegie → Beatty'}};
+  const original = context.recordMetadata(record,letter);
+  const copy = context.recordMetadata({...record,item:{...record.item,node:'234',display_title:'Carnegie → Beatty (copy)'}},letter);
+  assert.match(original.title,/Carnegie → Beatty · 11 May 1912 · Andrew Carnegie correspondence · 123/);
+  assert.match(original.description,/Thanks for sending the article/);
+  assert.match(copy.description,/\(copy\)/);
+  assert.notEqual(original.title,copy.title);
+  assert.notEqual(original.description,copy.description);
 });
 
 test('an explicit collection deep link is preserved', () => {

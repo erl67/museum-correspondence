@@ -12,7 +12,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 
-class ArchiveReleaseTests(unittest.TestCase):
+class ReleaseFixture(unittest.TestCase):
     def setUp(self):
         script = Path(__file__).resolve().parents[1] / 'scripts' / 'publish_cmu_release.py'
         spec = spec_from_file_location('cmu_release_test', script)
@@ -49,6 +49,8 @@ class ArchiveReleaseTests(unittest.TestCase):
                          files_sha256={self.manifest: self.digest},
                          export_sha256=sha256(export).hexdigest())
 
+
+class ArchiveReleaseTests(ReleaseFixture):
     def test_source_links_require_a_verified_complete_copy(self):
         manifest = self.release.SITE / 'intake.json'
         mirrors = [
@@ -214,6 +216,7 @@ class ArchiveReleaseTests(unittest.TestCase):
             for name in release.LAYOUT_FILES:
                 (site / name).parent.mkdir(parents=True, exist_ok=True)
                 (site / name).write_bytes(b'current layout')
+            return dict.fromkeys(release.LAYOUT_FILES, sha256(b'current layout').hexdigest())
 
         with (
             patch.object(release, 'stage_layout', side_effect=stage),
@@ -267,6 +270,7 @@ class ArchiveReleaseTests(unittest.TestCase):
         with (
             patch.dict(sys.modules, publish_webpage=self.publisher, requests=Mock()),
             patch.object(release, 'stage_layout'),
+            patch.object(release.cmu_layout, 'check_staged'),
             patch.object(release, 'publisher_connection', return_value=('mock', {})),
             patch.object(release, 'maintain', return_value=6101) as queue,
             patch.object(release.subprocess, 'run', side_effect=run) as calls,

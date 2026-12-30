@@ -110,6 +110,12 @@ with all three scans and their searchable transcriptions.
 
 Read the [CMU archive](https://cmbirds.org/correspondence/) or
 see the [website release workflow](docs/outputs.md#correspondence-explorer).
+
+The correspondence and website publishers can run independently in either order.
+To publish reader and search metadata changes alone, run
+`scripts/Publish-CmuBatch.ps1 -PublishLayout`. It includes the website’s shared discovery
+script and checks all three public entry pages. No follow-up website publication is needed.
+
 Run `scripts/Publish-CmuBatch.ps1 -PublishAll` to publish the latest completed readings and
 current reader layout together. **Publication complete** means the release passed its
 website checks. The publisher then spends a short time cleaning up old archive JSON.

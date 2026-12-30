@@ -19,6 +19,7 @@ sys.path.insert(0, str(PROJECT))
 from scripts.cmu_collections import (CARNEGIE_APPROVED_LETTERS, COLLECTIONS, DUPLICATE_SOURCE_NODES,
                                      LEGACY_COLLECTIONS, approved_carnegie_letter, source_manifest)
 from scripts.cmu_reader import DIRECTORY, LETTERS
+from scripts.cmu_layout import ARCHIVE_INDEX, READER_INDEX, check_primary_page, verified_layout, verify_layout
 from scripts.cmu_data import checked as local_json, inventory, bucket
 
 WORK = PROJECT / 'local' / 'cmu-diplodocus-douglass'
@@ -43,6 +44,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--require-all-pages', action='store_true')
     parser.add_argument('--archive-only', action='store_true')
+    parser.add_argument('--allow-layout-receipt', action='store_true', help=argparse.SUPPRESS)
     parser.add_argument('--scan-only', action='store_true')
     args = parser.parse_args()
     staged = WORK / 'batch-site'
@@ -50,10 +52,14 @@ if __name__ == '__main__':
     if args.archive_only:
         hosted_reader = fetch(FOLDERS + 'reader.js').text
         assert 'CMUArchive' in hosted_reader
-        reader_script = re.search(r'<script src="\./reader\.js\?archive=2&amp;v=\d+" defer>', fetch(FOLDERS).text)[0]
+    if args.archive_only or args.allow_layout_receipt:
+        reader_html = fetch(FOLDERS).text
     else:
-        reader_script = re.search(r'<script src="\./reader\.js\?archive=2&amp;v=\d+" defer>',
-                                  (staged / LETTERS / 'index.html').read_text(encoding='utf-8'))[0]
+        reader_html = (staged / LETTERS / 'index.html').read_text(encoding='utf-8')
+    script = re.search(r'<script src="\./reader\.js\?archive=[23]&amp;v=\d+" defer>', reader_html)
+    if not script:
+        raise ValueError('Unexpected folder reader script. Check the current reader layout.')
+    reader_script = script[0]
     online = fetch(FOLDERS + 'catalogue.json')
     folders = online.json()['folders']
     assert not any(folder.get('archive_catalogue') for folder in folders)
@@ -199,6 +205,8 @@ if __name__ == '__main__':
         response = fetch(location + '?letter=' + identifier)
         assert response.url.startswith(SITE + location + '?letter=' + identifier)
         assert (reader_script if folder_letter else 'id="explorer"') in response.text
+        if not args.archive_only:
+            check_primary_page(READER_INDEX if folder_letter else ARCHIVE_INDEX, response)
         print('Verified direct record', identifier, response.status_code)
     landing = fetch(FOLDERS)
     assert landing.url.startswith(SITE + FOLDERS) and 'id="archive-search"' not in landing.text
@@ -208,24 +216,11 @@ if __name__ == '__main__':
     if args.scan_only:
         assert 'collection=carnegie' in homepage and 'Scans available. Transcription in progress.' in homepage
     archive_baseline = WORK / 'source' / 'live-archive-verified.json'
-    layout = json.loads(archive_baseline.read_bytes()).get('layout', {}) if args.archive_only else {}
-    if not args.archive_only:
-        archive_layout = ['index.html', 'archive-data.js', 'catalogue.js', 'catalogue.css', 'analytics.js']
-        if 'calendar.js?' in (archive / 'catalogue.js').read_text(encoding='utf-8'):
-            archive_layout.extend(['calendar.js', 'calendar.css'])
-        archive_index = (archive / 'index.html').read_text(encoding='utf-8')
-        if 'href="people.html' in archive_index:
-            archive_layout.extend(['people.html', 'people.js', 'people.css'])
-        if 'href="favicon.svg' in archive_index:
-            archive_layout.append('favicon.svg')
-        if 'href="touch-icon.png' in archive_index:
-            archive_layout.append('touch-icon.png')
-        for filename in (f'{LETTERS}/index.html', f'{LETTERS}/reader.js',
-                         *(f'{DIRECTORY}/{name}' for name in archive_layout)):
-            url = '/' + (filename.removesuffix('index.html') if filename.endswith('/index.html') else filename)
-            payload = fetch(url).content
-            assert payload == (staged / filename).read_bytes(), filename
-            layout[filename] = sha256(payload).hexdigest()
+    if args.archive_only:
+        layout = json.loads(archive_baseline.read_bytes()).get('layout', {})
+    else:
+        alternate = verified_layout(WORK, live_manifest.content) if args.allow_layout_receipt else None
+        layout = verify_layout(staged, fetch, alternate=alternate)
     (WORK / 'source' / 'live-catalogue-verified.json').write_bytes(online.content)
     archive_baseline.write_text(json.dumps(dict(
         files=sorted(archive_files), scans=scans, ids=[row['id'] for row in rows], layout=layout, aliases=aliases,

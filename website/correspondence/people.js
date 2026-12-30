@@ -133,10 +133,14 @@ async function startIndex() {
   const alphabet = $('#alphabet');
   const entries = $('#entries');
   const indexTitle = document.title;
+  const description = $('meta[name="description"]');
+  const indexDescription = description.content;
   $('#controls').hidden = false;
   function updateTitle() {
     const expanded = entries.querySelectorAll(':scope > details[open]');
     document.title = expanded.length===1 ? 'Correspondence biography · '+expanded[0].dataset.person : indexTitle;
+    const bio = expanded.length===1 && expanded[0].querySelector('.note p:not(.meta)');
+    description.content = bio ? bio.textContent.slice(0,200) : indexDescription;
   }
   function render() {
     const search = input.value.trim();
@@ -188,15 +192,11 @@ async function startIndex() {
       entry.append(summary);
       const letter = initial(p.name);
       if (!first.has(letter)) first.set(letter,summary);
-      function expand() {
-        if (!entry.open) return;
-        if (entry.children.length===1) entry.append(note(row,collections));
-      }
       entry.open = Boolean(unique || (!search && open.has(p.name)));
-      expand();
+      // Keep published biographies in the document even while their details are closed.
+      entry.append(note(row,collections));
       entry.ontoggle = ()=>{
         if (!entry.isConnected) return;
-        expand();
         if (!search) entry.open ? open.add(p.name) : open.delete(p.name);
         updateTitle();
       };

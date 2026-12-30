@@ -18,7 +18,7 @@ sys.path.insert(0, str(PROJECT))
 sys.path.insert(0, str(WORK))
 
 from correspondence.discovery import stable
-from correspondence.storage import Store, atomic_bytes, lock
+from correspondence.storage import Store, atomic_bytes, atomic_json, lock
 from scripts.cmu_collections import (CARNEGIE_APPROVED_LETTERS, COLLECTIONS, DUPLICATE_SOURCE_NODES, LEGACY_COLLECTIONS,
                                      LOEB_CREATOR_CORRECTION,
                                      LOEB_PRESIDENTIAL_RECORDS, carnegie_release_clearance,
@@ -29,7 +29,9 @@ from scripts.cmu_data import ASSET, checked, load_records
 from scripts.cmu_duplicates import (decision_digest, duplicate_groups, duplicate_targets, project_reading,
                                     reading_digest, remap_images, summary_digest)
 from scripts.cmu_cleanup import AUTO_SECONDS, maintain
-from scripts.cmu_reader import DIRECTORY, LETTERS, homepage_entry, reader_analytics, reader_index, reader_script
+from scripts import cmu_layout
+from scripts.cmu_layout import ENTRY_FILES, LAYOUT_FILES, READER_ASSETS
+from scripts.cmu_reader import DIRECTORY, LETTERS, homepage_entry
 
 from batch import all_records, filename_stem, item_pages, public_basis
 from collect import json_write
@@ -41,15 +43,7 @@ WORKING_EXPORT = WORK.parent / 'full-exports' / 'viewer.json'
 FROZEN_EXPORT = WORK / 'publication-viewer-snapshot.json'
 UPLOAD_PLAN = WORK / 'batch-website-upload.json'
 SUBPAGE = DIRECTORY
-SUBPAGE_FILES = tuple(f'{SUBPAGE}/{name}' for name in (
-    'index.html', 'catalogue.css', 'catalogue.js', 'archive-data.js', 'calendar.js', 'calendar.css', 'favicon.svg',
-    'touch-icon.png', 'people.html', 'people.js', 'people.css'))
 SUBPAGE_SOURCE = PROJECT / 'website' / SUBPAGE
-READER = f'{LETTERS}/reader.js'
-READER_INDEX = f'{LETTERS}/index.html'
-ANALYTICS = SUBPAGE + '/analytics.js'
-LAYOUT_FILES = (*SUBPAGE_FILES, READER, READER_INDEX, ANALYTICS)
-ENTRY_FILES = (SUBPAGE + '/people.html', SUBPAGE + '/index.html', READER_INDEX)
 MANIFEST = SUBPAGE + '/manifest.json'
 BASELINE = WORK / 'source' / 'live-catalogue-verified.json'
 ARCHIVE_BASELINE = WORK / 'source' / 'live-archive-verified.json'
@@ -136,15 +130,7 @@ def published_collections(baseline):
 def stage_layout(reader, site, collection_keys=None, in_progress=()):
     if collection_keys is None:
         collection_keys = published_collections(read(ARCHIVE_BASELINE) if ARCHIVE_BASELINE.exists() else {})
-    dist = WEBSITE / 'dist'
-    baseline = (dist / READER).read_text(encoding='utf-8')
-    reader.write_changed(site / READER, reader_script(baseline).encode('utf-8'))
-    for name in SUBPAGE_FILES:
-        reader.write_changed(site / name, (SUBPAGE_SOURCE / Path(name).name).read_bytes())
-    index = (dist / READER_INDEX).read_text(encoding='utf-8')
-    reader.write_changed(site / READER_INDEX, reader_index(index, collection_keys, in_progress).encode('utf-8'))
-    analytics = (dist / 'assets/analytics.js').read_text(encoding='utf-8')
-    reader.write_changed(site / ANALYTICS, reader_analytics(analytics).encode('utf-8'))
+    return cmu_layout.stage(reader, site, WEBSITE / 'dist', SUBPAGE_SOURCE, collection_keys, in_progress)
 
 
 def publisher_connection(publisher):
@@ -155,13 +141,21 @@ def publisher_connection(publisher):
 
 
 def publish_layout(publisher):
+    from scripts.verify_cmu_release import fetch
+
     with TemporaryDirectory(prefix='layout-', dir=WORK) as directory:
         site = Path(directory)
-        stage_layout(publisher, site)
+        hashes = stage_layout(publisher, site)
         command, env = publisher_connection(publisher)
-        assets = [name for name in LAYOUT_FILES if name not in ENTRY_FILES]
-        batches = [('CMU reader assets', assets), ('CMU reader entry pages', ENTRY_FILES)]
+        cmu_layout.check_staged(site, hashes)
+        batches = [('CMU reader assets', READER_ASSETS), ('CMU reader entry pages', ENTRY_FILES)]
         publisher.transfer_batches(site, batches, False, command, publisher.DESTINATION, env, list_files=True)
+        verified = cmu_layout.verify_layout(site, fetch)
+        if verified != hashes:
+            raise ValueError('The published layout differs from the files approved for transfer.')
+        if ARCHIVE_BASELINE.is_file() and (digest := read(ARCHIVE_BASELINE).get('manifest_sha256')):
+            atomic_json(WORK / cmu_layout.LAYOUT_RECEIPT, dict(manifest_sha256=digest, layout=verified))
+        print('Verified the published reader layout and shared discovery script.')
 
 
 def untranscribed_scans(archive, inventory):
@@ -590,6 +584,8 @@ def verify_release(*, publish=False):
     previous = read(ARCHIVE_BASELINE) if ARCHIVE_BASELINE.exists() else {}
     plan = read(UPLOAD_PLAN)
     command = [sys.executable, str(PROJECT / 'scripts/verify_cmu_release.py'), '--require-all-pages']
+    if not publish and (WORK / cmu_layout.LAYOUT_RECEIPT).is_file():
+        command.append('--allow-layout-receipt')
     if plan.get('scan_only'):
         command.append('--scan-only')
     subprocess.run(command, check=True)
@@ -707,7 +703,7 @@ def release(publisher, args):
         if plan.get('snapshot') and (plan['entries'] or plan['catalogue'] or
                                      any(not re.fullmatch(allowed_asset, name) for name in plan['assets'])):
             raise ValueError('A transcription snapshot plan may contain archive data only')
-        stage_layout(publisher, SITE, plan.get('collections'), plan.get('scan_only', ()))
+        hashes = stage_layout(publisher, SITE, plan.get('collections'), plan.get('scan_only', ()))
         homepage = []
         if args.action == 'publish':
             import requests
@@ -731,14 +727,15 @@ def release(publisher, args):
                     publisher.write_changed(SITE / 'index.html', updated_homepage.encode('utf-8'))
                     homepage = ['index.html']
         command, env = publisher_connection(publisher)
-        reader_assets = [name for name in LAYOUT_FILES if name not in ENTRY_FILES]
+        cmu_layout.check_staged(SITE, hashes)
         batches = [('Archive scans, immutable records, and search shards', data_assets),
-                   ('CMU reader assets', reader_assets),
+                   ('CMU reader assets', READER_ASSETS),
                    ('Archive manifest', plan['manifest']),
                    ('Existing correspondence catalogue', plan['catalogue']),
                    ('Reader entry pages', ENTRY_FILES)]
         publisher.transfer_batches(SITE, [(label, paths) for label, paths in batches if paths],
                                    args.action == 'dry-run', command, publisher.DESTINATION, env)
+        cmu_layout.check_staged(SITE, hashes)
         if homepage:
             current = requests.get('https://cmbirds.org/', headers={'Cache-Control': 'no-cache'}, timeout=20)
             current.raise_for_status()

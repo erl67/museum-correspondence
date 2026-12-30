@@ -220,6 +220,22 @@ function recordSummary(record, letter) {
   return summary && summary !== title ? summary : record.summary;
 }
 
+const plainName=r=>r.heading||r.from+(r.to?' to '+r.to:'')
+const fmt=(r,long=false)=>r.item.date?(long?r.item.date:r.item.date.replace(/[A-Za-z]{4,}/,s=>s.slice(0,3))):'Undated'
+function excerpt(s,length=355){
+ const text=String(s||'').replace(/\s+/g,' ').trim()
+ return text.length<=length?text:text.slice(0,length).replace(/\s+\S*$/,'')+'…'
+}
+
+function recordMetadata(r,letter){
+ // A catalogue title can distinguish a copy even when its date and summary match.
+ const heading=r.item.display_title||plainName(r)
+ const source=String(r.item.node)
+ const reference=source.length>12?'…'+source.slice(-8):source
+ const title=heading+' · '+fmt(r)+' · '+r.collection+' correspondence · '+reference
+ const description=excerpt([heading,fmt(r,true),recordSummary(r,letter)].filter(Boolean).join(' · '),200)
+ return {title,description}
+}
 
 const guides={
   "ltr_81d0d7a16b54587cbbd19c873c4b4ee0": {
@@ -644,11 +660,6 @@ function spec1(r){
 }
 const types={letters:'Letters and telegrams',letter:'Letters only',telegrams:'Telegrams',reports:'Reports, field notes and lists',business:'Claims and financial records',visual:'Maps, drawings and photographs',print:'Clippings and publications',other:'Other records'}
 const count=n=>n.toLocaleString('en-US')
-const fmt=(r,long=false)=>r.item.date?(long?r.item.date:r.item.date.replace(/[A-Za-z]{4,}/,s=>s.slice(0,3))):'Undated'
-function excerpt(s,length=355){
- const text=String(s||'').replace(/\s+/g,' ').trim()
- return text.length<=length?text:text.slice(0,length).replace(/\s+\S*$/,'')+'…'
-}
 const {counts}=manifest
 const lookup=new Map()
 const byId=id=>lookup.get(id)
@@ -768,6 +779,29 @@ let S,visible=[],version=0,openVersion=0,dialog=$('#dialog'),current=null,opened
 let calendarNumbers=null
 const small=()=>matchMedia('(max-width:740px)').matches
 const params=()=>new URLSearchParams(location.search)
+const description=$('meta[name="description"]')
+const archiveDescription=description.content
+function selectedCollection(){
+ const keys=params().getAll('collection')
+ return keys.length===1&&collectionKeys.includes(keys[0])?keys[0]:''
+}
+function browseMetadata(){
+ const key=selectedCollection(),label=collectionNames[key]
+ document.title=S.calendar?calendarTitle(S.calendar):key?label+' correspondence | CMNH archive':archiveTitle
+ description.content=key?'Browse the '+label+' collection of historical correspondence. Read public documents, original scans and transcriptions.':archiveDescription
+}
+// discovery.js owns the canonical link and domain. Its initial collection list
+// can predate the public manifest. Extend that same link after its title update.
+function collectionCanonical(){
+ const link=$('link[rel="canonical"]'),p=params()
+ if(!link||p.has('letter')||!p.has('collection'))return
+ const url=new URL(link.href),key=selectedCollection()
+ if(key&&!url.search)url.searchParams.set('collection',key)
+ if(!key&&url.searchParams.has('collection'))url.search=''
+ if(link.href!==url.href)link.href=url.href
+}
+new MutationObserver(collectionCanonical).observe($('title'),{childList:true,subtree:true})
+window.addEventListener('pageshow',collectionCanonical)
 function readURL(){
  const p=params(),s=clean(),keys=p.getAll('collection').flatMap(v=>v.split(','))
  if(keys.includes('none')||keys.some(k=>collectionKeys.includes(k)))s.collection=collectionKeys.filter(k=>keys.includes(k))
@@ -1077,7 +1111,7 @@ function calendarEntry(){
 }
 async function showCalendar(seq,route){
  const root=$('#calendar')
- document.title=calendarTitle(S.calendar)
+ browseMetadata()
  root.innerHTML='<p class="wrap calendarMessage" role="status">Loading the calendar…</p>'
  try{
   const [view,numbers]=await Promise.all([getCalendar(),simpleGroup(S)===null?search(S,seq):null])
@@ -1142,7 +1176,7 @@ function showList(y=0){
  calendar?.dismiss()
  readerOn=false;G.hidden=true;G.innerHTML='';$('#explorer').hidden=false
  document.body.classList.remove('hasReader')
- document.title=S.calendar?calendarTitle(S.calendar):archiveTitle
+ browseMetadata()
  window.scrollTo(0,y)
 }
 async function refresh(scroll=false,route=null){
@@ -1160,7 +1194,7 @@ async function refresh(scroll=false,route=null){
  if(!route)visit(pageURL())
  if(S.calendar)return showCalendar(seq,route)
  calendar?.screen('archive')
- document.title=archiveTitle
+ browseMetadata()
  $('#amount').textContent='';$('#random').disabled=true
  $('#list').innerHTML='<p role="status" class="empty">Searching the archive…</p>'
  $('#status').textContent='';$('#pager').innerHTML=''
@@ -1414,7 +1448,6 @@ const rule='<span class="vr" aria-hidden="true"></span>'
 const storyFor=r=>stories.find(st=>r.paths.includes(st[0]))
 const storySet=story=>contextRows.story.filter(r=>r.paths.includes(story[0]))
 const infoLabel=(r=record())=>r.letter?'Letter details':'Record details'
-const plainName=r=>r.heading||r.from+(r.to?' to '+r.to:'')
 const titleFor=r=>esc(plainName(r))+' · '+esc(fmt(r,true))
 
 function storyPanel(){
@@ -1681,7 +1714,9 @@ async function startReader(id,push=true,restore=0,calendarSource,direction){
  Object.assign(V,{key:r.id,idx:0,pane:opened.externalScans?'text':'both',query:'',match:0,zoom:{},translated:false})
  document.body.classList.add('hasReader');$('#explorer').hidden=true
  G.hidden=false;G.dataset.pane=V.pane
- document.title=plainName(record())+' · '+fmt(record())+' · Correspondence'
+ const metadata=recordMetadata(r,opened.letter)
+ document.title=metadata.title
+ description.content=metadata.description
  closeBio()
  G.innerHTML=layout()
  const mini=G.querySelector('.miniCalendar')
@@ -2017,6 +2052,6 @@ await restore()
 }
 if (typeof module === 'object' && module.exports) {
   globalThis.CMUArchive = require('./archive-data.js');
-  module.exports = {entryFor, languageOptions, personLabel, nameOrder, rank, chronological, calendarDate, adjacentNumbers,
+  module.exports = {entryFor, recordMetadata, languageOptions, personLabel, nameOrder, rank, chronological, calendarDate, adjacentNumbers,
     typeCountsByCollection, sumTypeCounts};
 } else start();

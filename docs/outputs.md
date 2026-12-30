@@ -165,10 +165,20 @@ To publish interface changes to the existing CMU reader while transcription is i
 .\scripts\Publish-CmuBatch.ps1 -PublishLayout
 ```
 
-This reads the current Explorer sources here and the website checkout’s folder reader
-templates and analytics. It stages the layout files in a temporary directory and uploads the scripts, styles and
-favicon before the entry pages. It uses the saved website publisher login and
-works independently of the transcription export and batch release plan.
+This publishes the current Explorer, People and historical letters pages. It reads
+the folder reader templates, analytics and search metadata from the current sibling
+`ericlaslo-website` checkout. It stages a temporary layout, uploads the shared discovery
+script and other assets before the entry pages, then checks the published files against
+the staged bytes. It uses the saved website publisher login and leaves the transcription
+export, staged data and batch release plan alone. If interrupted, repeat `-PublishLayout`.
+
+**Correspondence and website publication are independently safe in either order.**
+Each correspondence release applies the website’s metadata rules to the three public
+pages and includes the same `assets/discovery.js`. A website release can reapply those
+rules without rewriting the corrected pages. No second publication is needed to restore
+search metadata. The website project owns the complete sitemaps and updates them in its
+own release cycle. See [release responsibilities](bird-projects-handoff.md#release-responsibilities).
+
 Use a data release to update the [calendar index](cmu/archive-data.md#correspondence-calendar)
 or change date rules, indexed editorial text, sort rules, specimen search or story membership.
 To publish the latest completed transcriptions and current reader layout together, run the
@@ -189,6 +199,11 @@ live after an interruption, `-Publish` finishes that release before a later run 
 For an optional separate review, use `-PrepareSnapshot`, inspect
 `local/cmu-diplodocus-douglass/batch-website-upload.json`, then use `-Publish -UsePrepared` to
 publish that exact snapshot. Keep one publication workflow open at a time.
+The snapshot fixes the approved data. Full, incremental, scan-only and prepared releases
+always rebuild the current reader before transfer, including when resuming an older plan.
+If an interrupted upload left stale entry pages, resume the data release with `-Publish`
+or use `-Publish -UsePrepared` for the reviewed snapshot. Use `-PublishLayout` alone
+when the data release is already verified.
 
 Use the separate full preparation when adding or changing scans or collections, or to refresh
 relationships before publication.
@@ -207,6 +222,9 @@ transcription updates the affected record group, browse pages and indexes. The
 publisher uses Node.js to run the shared reader rules locally.
 The publisher checks the existing homepage collection links. The website checkout maintains the permanent homepage entries.
 If the upload finished but verification was interrupted, run `.\scripts\Publish-CmuBatch.ps1 -Verify`.
+This checks the host without uploading files. Following a separate layout publication,
+verification can also use the complete set of layout hashes saved for that same verified
+archive manifest. A mixture of files from different layouts fails verification.
 
 After **Publication complete**, the publisher can spend up to 20 seconds on SFTP cleanup.
 If cleanup pauses or times out, the release has already passed verification. The next

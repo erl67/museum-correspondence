@@ -121,6 +121,16 @@ fully written viewer export and the current reader layout together. `-Publish` r
 release. For a separate snapshot review, use `-PrepareSnapshot` followed by
 `-Publish -UsePrepared`.
 Every CMU data publication rebuilds and verifies the current Explorer and Page Pairs layout.
+Correspondence and website publication are independently safe in either order with
+the current checkouts. [cmu_layout.py](../scripts/cmu_layout.py) applies the website’s
+`discovery_publish.metadata` to Explorer, People and historical letters before hashing
+and ships its `dist/assets/discovery.js` unchanged. The website owns the shared search
+metadata rules, discovery asset and complete sitemaps. This project supplies public
+record titles, descriptions and transcription text and handles new manifest collection
+keys. Keep the secondary domain’s search exclusion in place. See
+[release responsibilities](bird-projects-handoff.md#release-responsibilities) and
+[layout verification](cmu/reader-layout.md#test-and-release).
+
 Both snapshot and regular releases standardize language labels across the browse filter and record
 pages using `scripts/cmu_publication.py`. The working store retains the recorded metadata and evidence.
 The CMU transcription queue reads the journal and orders unfinished items across both collections
